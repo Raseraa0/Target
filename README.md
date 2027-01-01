@@ -43,6 +43,8 @@ npx.cmd playwright install chromium
 
 Voir [docs/installation-pixel.md](docs/installation-pixel.md).
 
+Version publiée : `https://raseraa0.github.io/Target/`
+
 ## Notifications PWA
 
 Les limitations Android/Chrome sont décrites dans [docs/notifications-pwa.md](docs/notifications-pwa.md).

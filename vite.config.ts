@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  base: "/Target/",
   plugins: [
     react(),
     VitePWA({
@@ -16,7 +17,8 @@ export default defineConfig({
         background_color: "#f7f3ea",
         display: "standalone",
         lang: "fr",
-        start_url: "/",
+        start_url: "./",
+        scope: "./",
         icons: [
           {
             src: "pwa-192x192.png",

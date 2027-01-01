@@ -11,6 +11,10 @@
 
 Une PWA doit être servie en HTTPS ou depuis `localhost`. Elle ne peut pas être installée depuis une simple page ouverte avec `file://`.
 
+La version publiée automatiquement depuis ce dépôt est disponible à l'adresse :
+
+`https://raseraa0.github.io/Target/`
+
 ## Depuis ce dépôt
 
 1. Installe Node.js 20 ou supérieur.
