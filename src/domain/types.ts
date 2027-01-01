@@ -33,3 +33,15 @@ export interface DailyComment {
   date: string;
   text: string;
 }
+
+export interface ApplicationExport {
+  version: 1;
+  exportedAt: string;
+  data: {
+    trackers: Tracker[];
+    subcategories: Subcategory[];
+    statuses: Status[];
+    entries: DailyEntry[];
+    comments: DailyComment[];
+  };
+}

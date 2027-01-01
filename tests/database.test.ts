@@ -1,13 +1,25 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { database } from "../src/data/database";
-import { trackerRepository } from "../src/data/repositories";
-import type { Tracker } from "../src/domain/types";
+import {
+  applicationDataRepository,
+  subcategoryRepository,
+  trackerRepository,
+} from "../src/data/repositories";
+import type { Subcategory, Tracker } from "../src/domain/types";
 
 const tracker: Tracker = {
   id: "tracker-course",
   name: "Course",
   color: "#d95f59",
+  order: 0,
+  active: true,
+};
+
+const sousCategorie: Subcategory = {
+  id: "course-seance",
+  trackerId: tracker.id,
+  name: "Séance",
   order: 0,
   active: true,
 };
@@ -32,5 +44,38 @@ describe("trackerRepository", () => {
     await expect(trackerRepository.getAll()).resolves.toEqual([
       { ...tracker, name: "Course du soir" },
     ]);
+  });
+
+  it("supprime un tracker et ses sous-catégories", async () => {
+    await trackerRepository.save(tracker);
+    await subcategoryRepository.save(sousCategorie);
+
+    await trackerRepository.delete(tracker.id);
+
+    await expect(trackerRepository.getAll()).resolves.toEqual([]);
+    await expect(subcategoryRepository.getAll()).resolves.toEqual([]);
+  });
+});
+
+describe("applicationDataRepository", () => {
+  it("exporte puis réimporte les données localement", async () => {
+    await trackerRepository.save(tracker);
+
+    const exportation = await applicationDataRepository.exportAll();
+    await database.delete();
+    await database.open();
+    await applicationDataRepository.importAll(exportation);
+
+    await expect(trackerRepository.getAll()).resolves.toEqual([tracker]);
+  });
+
+  it("rejette un fichier d'import invalide", async () => {
+    await expect(
+      applicationDataRepository.importAll({
+        version: 999,
+        exportedAt: "2027-01-01T00:00:00.000Z",
+        data: {},
+      }),
+    ).rejects.toThrow("Version d'export non prise en charge");
   });
 });

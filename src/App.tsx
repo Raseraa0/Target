@@ -1,8 +1,682 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  applicationDataRepository,
+  dailyRepository,
+  statusRepository,
+  subcategoryRepository,
+  trackerRepository,
+} from "./data/repositories";
+import { initialiserExemples } from "./features/configuration/seed";
+import { calculerEtatJour } from "./domain/day-state";
+import type {
+  DailyEntry,
+  Status,
+  Subcategory,
+  Tracker,
+} from "./domain/types";
+
+type Onglet = "aujourd-hui" | "calendrier" | "synthese" | "configuration";
+
+const couleurs = ["#d95f59", "#d89b3c", "#4f8a63", "#597ca8", "#8871a8"];
+
+function dateLocale(date = new Date()) {
+  const annee = date.getFullYear();
+  const mois = String(date.getMonth() + 1).padStart(2, "0");
+  const jour = String(date.getDate()).padStart(2, "0");
+  return `${annee}-${mois}-${jour}`;
+}
+
+function nombreJoursMoisCourant() {
+  const maintenant = new Date();
+  return new Date(
+    maintenant.getFullYear(),
+    maintenant.getMonth() + 1,
+    0,
+  ).getDate();
+}
+
+function nouvelId() {
+  return crypto.randomUUID();
+}
+
 export function App() {
+  const [onglet, setOnglet] = useState<Onglet>("aujourd-hui");
+  const [trackers, setTrackers] = useState<Tracker[]>([]);
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
+  const [statuses, setStatuses] = useState<Status[]>([]);
+  const [entries, setEntries] = useState<DailyEntry[]>([]);
+  const [date, setDate] = useState(dateLocale());
+  const [commentaire, setCommentaire] = useState("");
+  const [trackerSelectionne, setTrackerSelectionne] = useState<string>("");
+  const [sousCategorieSelectionnee, setSousCategorieSelectionnee] =
+    useState<string>("");
+  const [nomTracker, setNomTracker] = useState("");
+  const [nomSousCategorie, setNomSousCategorie] = useState("");
+  const [nomStatut, setNomStatut] = useState("");
+  const [couleurStatut, setCouleurStatut] = useState(couleurs[0]);
+  const [heureRappel, setHeureRappel] = useState(
+    localStorage.getItem("heure-rappel") ?? "20:00",
+  );
+  const [rappelVisible, setRappelVisible] = useState(false);
+
+  async function chargerDonnees() {
+    await initialiserExemples();
+    const [t, s, st, e] = await Promise.all([
+      trackerRepository.getAll(),
+      subcategoryRepository.getAll(),
+      statusRepository.getAll(),
+      dailyRepository.getAllEntries(),
+    ]);
+    setTrackers(t);
+    setSubcategories(s);
+    setStatuses(st);
+    setEntries(e);
+  }
+
+  useEffect(() => {
+    // Chargement asynchrone de la base IndexedDB au démarrage.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void chargerDonnees();
+  }, []);
+
+  useEffect(() => {
+    void dailyRepository.getComment(date).then((result) =>
+      setCommentaire(result?.text ?? ""),
+    );
+  }, [date]);
+
+  const sousCategoriesActives = useMemo(
+    () => subcategories.filter((item) => item.active),
+    [subcategories],
+  );
+  const trackersActifs = useMemo(
+    () => trackers.filter((item) => item.active),
+    [trackers],
+  );
+  const gommettesDuJour = useMemo(
+    () =>
+      new Map(
+        entries
+          .filter((item) => item.date === date)
+          .map((item) => [item.subcategoryId, item.statusId]),
+      ),
+    [entries, date],
+  );
+  const etatDuJour = calculerEtatJour(
+    sousCategoriesActives.map((item) => item.id),
+    gommettesDuJour,
+  );
+
+  useEffect(() => {
+    const verifierRappel = () => {
+      const maintenant = new Date();
+      const heureActuelle = `${String(maintenant.getHours()).padStart(2, "0")}:${String(maintenant.getMinutes()).padStart(2, "0")}`;
+      const cle = `rappel-envoye-${dateLocale(maintenant)}`;
+
+      if (heureActuelle !== heureRappel || localStorage.getItem(cle)) {
+        return;
+      }
+
+      if (etatDuJour !== "complet") {
+        setRappelVisible(true);
+        localStorage.setItem(cle, "oui");
+        if (
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          new Notification("Suivi quotidien", {
+            body: "Il reste des éléments à compléter pour aujourd'hui.",
+          });
+        }
+      }
+    };
+
+    const intervalle = window.setInterval(verifierRappel, 60_000);
+    verifierRappel();
+    return () => window.clearInterval(intervalle);
+  }, [etatDuJour, heureRappel]);
+
+  async function choisirStatut(subcategoryId: string, statusId: string) {
+    const entree: DailyEntry = {
+      id: `${date}:${subcategoryId}`,
+      date,
+      subcategoryId,
+      statusId,
+    };
+    await dailyRepository.saveEntry(entree);
+    setEntries((courantes) => [
+      ...courantes.filter(
+        (item) =>
+          item.date !== date || item.subcategoryId !== subcategoryId,
+      ),
+      entree,
+    ]);
+  }
+
+  async function enregistrerCommentaire() {
+    await dailyRepository.saveComment({ date, text: commentaire });
+  }
+
+  async function ajouterTracker() {
+    if (!nomTracker.trim()) return;
+    const tracker: Tracker = {
+      id: nouvelId(),
+      name: nomTracker.trim(),
+      color: couleurs[trackers.length % couleurs.length],
+      order: trackers.length,
+      active: true,
+    };
+    await trackerRepository.save(tracker);
+    setNomTracker("");
+    await chargerDonnees();
+  }
+
+  async function modifierTracker(tracker: Tracker) {
+    const nom = window.prompt("Nouveau nom du tracker", tracker.name);
+    if (!nom?.trim()) return;
+    await trackerRepository.save({ ...tracker, name: nom.trim() });
+    await chargerDonnees();
+  }
+
+  async function supprimerTracker(tracker: Tracker) {
+    const confirmation = window.confirm(
+      `Supprimer ${tracker.name} et toutes ses saisies historiques ?`,
+    );
+    if (!confirmation) return;
+    await trackerRepository.delete(tracker.id);
+    setTrackerSelectionne("");
+    await chargerDonnees();
+  }
+
+  async function ajouterSousCategorie() {
+    if (!trackerSelectionne || !nomSousCategorie.trim()) return;
+    const sousCategorie: Subcategory = {
+      id: nouvelId(),
+      trackerId: trackerSelectionne,
+      name: nomSousCategorie.trim(),
+      order:
+        subcategories.filter((item) => item.trackerId === trackerSelectionne)
+          .length,
+      active: true,
+    };
+    await subcategoryRepository.save(sousCategorie);
+    setNomSousCategorie("");
+    await chargerDonnees();
+  }
+
+  async function modifierSousCategorie(sousCategorie: Subcategory) {
+    const nom = window.prompt(
+      "Nouveau nom de la sous-catégorie",
+      sousCategorie.name,
+    );
+    if (!nom?.trim()) return;
+    await subcategoryRepository.save({ ...sousCategorie, name: nom.trim() });
+    await chargerDonnees();
+  }
+
+  async function supprimerSousCategorie(sousCategorie: Subcategory) {
+    const confirmation = window.confirm(
+      `Supprimer ${sousCategorie.name} et toutes ses saisies historiques ?`,
+    );
+    if (!confirmation) return;
+    await subcategoryRepository.delete(sousCategorie.id);
+    if (sousCategorieSelectionnee === sousCategorie.id) {
+      setSousCategorieSelectionnee("");
+    }
+    await chargerDonnees();
+  }
+
+  async function ajouterStatut() {
+    if (!sousCategorieSelectionnee || !nomStatut.trim()) return;
+    const statut: Status = {
+      id: nouvelId(),
+      subcategoryId: sousCategorieSelectionnee,
+      label: nomStatut.trim(),
+      color: couleurStatut,
+      order:
+        statuses.filter(
+          (item) => item.subcategoryId === sousCategorieSelectionnee,
+        ).length,
+    };
+    await statusRepository.save(statut);
+    setNomStatut("");
+    await chargerDonnees();
+  }
+
+  async function exporter() {
+    const exportation = await applicationDataRepository.exportAll();
+    const blob = new Blob([JSON.stringify(exportation, null, 2)], {
+      type: "application/json",
+    });
+    const lien = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = lien;
+    a.download = `suivi-quotidien-${dateLocale()}.json`;
+    a.click();
+    URL.revokeObjectURL(lien);
+  }
+
+  async function importer(fichier: File) {
+    const contenu = await fichier.text();
+    const exportation = JSON.parse(contenu);
+    if (!window.confirm("Remplacer les données locales par ce fichier ?")) return;
+    await applicationDataRepository.importAll(exportation);
+    await chargerDonnees();
+  }
+
+  async function activerRappel() {
+    localStorage.setItem("heure-rappel", heureRappel);
+    if ("Notification" in window) {
+      await Notification.requestPermission();
+    }
+  }
+
   return (
-    <main>
-      <h1>Suivi quotidien</h1>
-      <p>Application personnelle — données locales sur cet appareil.</p>
+    <main className="app">
+      <header>
+        <p className="eyebrow">Suivi personnel 2027</p>
+        <h1>Suivi quotidien</h1>
+        <p>Une vue douce de ce que tu as réellement fait.</p>
+      </header>
+
+      {rappelVisible && (
+        <aside className="reminder" role="status">
+          <div>
+            <strong>Il reste des éléments à compléter</strong>
+            <span>Tu peux les renseigner quand tu le souhaites.</span>
+          </div>
+          <button type="button" onClick={() => setRappelVisible(false)}>
+            Fermer
+          </button>
+        </aside>
+      )}
+
+      <nav aria-label="Navigation principale">
+        {[
+          ["aujourd-hui", "Aujourd'hui"],
+          ["calendrier", "Calendrier"],
+          ["synthese", "Synthèse"],
+          ["configuration", "Réglages"],
+        ].map(([cle, libelle]) => (
+          <button
+            key={cle}
+            type="button"
+            className={onglet === cle ? "active" : ""}
+            onClick={() => setOnglet(cle as Onglet)}
+          >
+            {libelle}
+          </button>
+        ))}
+      </nav>
+
+      {onglet === "aujourd-hui" && (
+        <section>
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Saisie du jour</p>
+              <h2>{etatDuJour === "complet" ? "Jour complet" : etatDuJour === "incomplet" ? "Il reste des éléments" : "Aucune saisie"}</h2>
+            </div>
+            <input
+              aria-label="Date suivie"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </div>
+
+          {trackersActifs.map((tracker) => (
+            <article className="tracker" key={tracker.id}>
+              <h3>
+                <span
+                  className="tracker-dot"
+                  style={{ backgroundColor: tracker.color }}
+                />
+                {tracker.name}
+              </h3>
+              {subcategories
+                .filter(
+                  (item) => item.trackerId === tracker.id && item.active,
+                )
+                .map((item) => (
+                  <div className="subcategory" key={item.id}>
+                    <span>{item.name}</span>
+                    <div className="statuses" aria-label={item.name}>
+                      {statuses
+                        .filter((statut) => statut.subcategoryId === item.id)
+                        .map((statut) => (
+                          <button
+                            key={statut.id}
+                            type="button"
+                            className={
+                              gommettesDuJour.get(item.id) === statut.id
+                                ? "status selected"
+                                : "status"
+                            }
+                            style={{
+                              "--status-color": statut.color,
+                            } as React.CSSProperties}
+                            onClick={() =>
+                              void choisirStatut(item.id, statut.id)
+                            }
+                          >
+                            <span />
+                            {statut.label}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                ))}
+            </article>
+          ))}
+
+          <label className="comment">
+            Commentaire du jour
+            <textarea
+              value={commentaire}
+              maxLength={4000}
+              onChange={(event) => setCommentaire(event.target.value)}
+              onBlur={() => void enregistrerCommentaire()}
+              placeholder="Une précision, une justification, une remarque..."
+            />
+            <small>{commentaire.length}/4000</small>
+          </label>
+        </section>
+      )}
+
+      {onglet === "calendrier" && (
+        <section>
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Vue calendrier</p>
+              <h2>{new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date())}</h2>
+            </div>
+          </div>
+          <div className="calendar">
+            {Array.from(
+              { length: nombreJoursMoisCourant() },
+              (_, index) => index + 1,
+            ).map((jour) => {
+              const dateCourante = new Date();
+              dateCourante.setDate(jour);
+              const cle = dateLocale(dateCourante);
+              const gommettes = new Map(
+                entries
+                  .filter((item) => item.date === cle)
+                  .map((item) => [item.subcategoryId, item.statusId]),
+              );
+              const etat = calculerEtatJour(
+                sousCategoriesActives.map((item) => item.id),
+                gommettes,
+              );
+              return (
+                <button
+                  type="button"
+                  key={jour}
+                  className={`day ${etat}`}
+                  onClick={() => {
+                    setDate(cle);
+                    setOnglet("aujourd-hui");
+                  }}
+                >
+                  <strong>{jour}</strong>
+                  <small>{etat === "complet" ? "Complet" : etat === "incomplet" ? "À compléter" : "—"}</small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {onglet === "synthese" && (
+        <section>
+          <p className="eyebrow">Vue d'ensemble</p>
+          <h2>Synthèse du mois</h2>
+          <div className="summary">
+            {(["complet", "incomplet", "sans-saisie"] as const).map((etat) => {
+              const nombre = Array.from(
+                { length: nombreJoursMoisCourant() },
+                (_, index) => index + 1,
+              )
+                .filter((jour) => {
+                  const dateCourante = new Date();
+                  dateCourante.setDate(jour);
+                  const gommettes = new Map(
+                    entries
+                      .filter((item) => item.date === dateLocale(dateCourante))
+                      .map((item) => [item.subcategoryId, item.statusId]),
+                  );
+                  return calculerEtatJour(
+                    sousCategoriesActives.map((item) => item.id),
+                    gommettes,
+                  ) === etat;
+                }).length;
+              return (
+                <article key={etat}>
+                  <strong>{nombre}</strong>
+                  <span>
+                    {etat === "complet"
+                      ? "jours complets"
+                      : etat === "incomplet"
+                        ? "jours incomplets"
+                        : "jours sans saisie"}
+                  </span>
+                </article>
+              );
+            })}
+          </div>
+
+          <h3>Vue par tracker</h3>
+          <label>
+            Tracker
+            <select
+              value={trackerSelectionne}
+              onChange={(event) => setTrackerSelectionne(event.target.value)}
+            >
+              <option value="">Choisir un tracker</option>
+              {trackersActifs.map((tracker) => (
+                <option value={tracker.id} key={tracker.id}>
+                  {tracker.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {trackerSelectionne && (
+            <div className="tracker-summary">
+              {subcategories
+                .filter((item) => item.trackerId === trackerSelectionne)
+                .map((item) => (
+                  <article key={item.id}>
+                    <h4>{item.name}</h4>
+                    {statuses
+                      .filter((statut) => statut.subcategoryId === item.id)
+                      .map((statut) => {
+                        const nombre = entries.filter((entree) => {
+                          const mois = dateLocale(new Date()).slice(0, 7);
+                          return (
+                            entree.subcategoryId === item.id &&
+                            entree.statusId === statut.id &&
+                            entree.date.startsWith(mois)
+                          );
+                        }).length;
+                        return (
+                          <div key={statut.id}>
+                            <span
+                              className="status-dot"
+                              style={{ backgroundColor: statut.color }}
+                            />
+                            {statut.label} : <strong>{nombre}</strong>
+                          </div>
+                        );
+                      })}
+                  </article>
+                ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {onglet === "configuration" && (
+        <section>
+          <p className="eyebrow">Configuration</p>
+          <h2>Mes trackers</h2>
+          <div className="form-row">
+            <input
+              aria-label="Nom du nouveau tracker"
+              value={nomTracker}
+              onChange={(event) => setNomTracker(event.target.value)}
+              placeholder="Nouveau tracker"
+            />
+            <button type="button" onClick={() => void ajouterTracker()}>
+              Ajouter
+            </button>
+          </div>
+
+          <div className="config-list">
+            {trackersActifs.map((tracker) => (
+              <article key={tracker.id}>
+                <strong>{tracker.name}</strong>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => void modifierTracker(tracker)}
+                  >
+                    Modifier
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void supprimerTracker(tracker)}
+                  >
+                    Supprimer
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <label>
+            Tracker
+            <select
+              value={trackerSelectionne}
+              onChange={(event) => setTrackerSelectionne(event.target.value)}
+            >
+              <option value="">Choisir un tracker</option>
+              {trackersActifs.map((tracker) => (
+                <option value={tracker.id} key={tracker.id}>
+                  {tracker.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="form-row">
+            <input
+              aria-label="Nom de la sous-catégorie"
+              value={nomSousCategorie}
+              onChange={(event) => setNomSousCategorie(event.target.value)}
+              placeholder="Nouvelle sous-catégorie"
+            />
+            <button type="button" onClick={() => void ajouterSousCategorie()}>
+              Ajouter
+            </button>
+          </div>
+
+          <label>
+            Sous-catégorie
+            <select
+              value={sousCategorieSelectionnee}
+              onChange={(event) =>
+                setSousCategorieSelectionnee(event.target.value)
+              }
+            >
+              <option value="">Choisir une sous-catégorie</option>
+              {subcategories
+                .filter((item) => item.trackerId === trackerSelectionne)
+                .map((item) => (
+                  <option value={item.id} key={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          <div className="config-list">
+            {subcategories
+              .filter((item) => item.trackerId === trackerSelectionne)
+              .map((item) => (
+                <article key={item.id}>
+                  <strong>{item.name}</strong>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => void modifierSousCategorie(item)}
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void supprimerSousCategorie(item)}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
+                </article>
+              ))}
+          </div>
+
+          <div className="form-row">
+            <input
+              aria-label="Libellé du statut"
+              value={nomStatut}
+              onChange={(event) => setNomStatut(event.target.value)}
+              placeholder="Nouveau statut"
+            />
+            <input
+              aria-label="Couleur du statut"
+              type="color"
+              value={couleurStatut}
+              onChange={(event) => setCouleurStatut(event.target.value)}
+            />
+            <button type="button" onClick={() => void ajouterStatut()}>
+              Ajouter
+            </button>
+          </div>
+
+          <h3>Rappels</h3>
+          <div className="form-row">
+            <input
+              aria-label="Heure du rappel"
+              type="time"
+              value={heureRappel}
+              onChange={(event) => setHeureRappel(event.target.value)}
+            />
+            <button type="button" onClick={() => void activerRappel()}>
+              Enregistrer
+            </button>
+          </div>
+          <p className="hint">
+            Les notifications PWA peuvent être limitées par Chrome/Android.
+            Le rappel visible reste disponible dans l'application.
+          </p>
+
+          <h3>Données locales</h3>
+          <div className="form-row">
+            <button type="button" onClick={() => void exporter()}>
+              Exporter JSON
+            </button>
+            <label className="file-button">
+              Importer JSON
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => {
+                  const fichier = event.target.files?.[0];
+                  if (fichier) void importer(fichier);
+                }}
+              />
+            </label>
+          </div>
+        </section>
+      )}
     </main>
   );
 }
