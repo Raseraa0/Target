@@ -88,17 +88,17 @@ export async function initialiserExemples(): Promise<void> {
     [database.trackers, database.subcategories, database.statuses],
     async () => {
       for (const exemple of exemples) {
-        await database.trackers.add(exemple.tracker);
+        await database.trackers.put(exemple.tracker);
 
         for (const sousCategorie of exemple.sousCategories) {
-          await database.subcategories.add({
+          await database.subcategories.put({
             ...sousCategorie,
             trackerId: exemple.tracker.id,
             active: true,
           });
 
           for (const [index, statut] of palette.entries()) {
-            await database.statuses.add({
+            await database.statuses.put({
               id: `${sousCategorie.id}-${index}`,
               subcategoryId: sousCategorie.id,
               label: statut.label,

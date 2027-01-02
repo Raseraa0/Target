@@ -1,0 +1,83 @@
+:root {
+  color-scheme: light;
+
+  --color-canvas: #f2f5f2;
+  --color-surface: #ffffff;
+  --color-surface-muted: #e9efeb;
+  --color-surface-raised: #f7faf8;
+  --color-border: #b9c6be;
+  --color-border-strong: #405260;
+  --color-text-primary: #151b22;
+  --color-text-secondary: #59655f;
+  --color-primary: #246d5b;
+  --color-primary-container: #dcece5;
+  --color-on-primary: #ffffff;
+  --color-accent: #65c2a5;
+  --color-attention: #f0b45b;
+  --color-danger: #b33d35;
+  --color-focus: #245bdb;
+  --color-success: #246d5b;
+
+  --font-family-base: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --font-size-label: 0.75rem;
+  --font-size-body: 1rem;
+  --font-size-title: 1.25rem;
+  --font-size-headline: 1.55rem;
+  --font-size-display: 2.25rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 600;
+  --font-weight-bold: 750;
+  --line-height-tight: 1.1;
+  --line-height-normal: 1.5;
+  --letter-spacing-tight: -0.035em;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --target-size: 48px;
+  --container-width: 44rem;
+  --safe-bottom: env(safe-area-inset-bottom);
+}
+
+:root[data-theme="sombre"] {
+  color-scheme: dark;
+
+  --color-canvas: #10151c;
+  --color-surface: #18212b;
+  --color-surface-muted: #25313d;
+  --color-surface-raised: #202c37;
+  --color-border: #405260;
+  --color-border-strong: #647686;
+  --color-text-primary: #f1f5f2;
+  --color-text-secondary: #bac6c1;
+  --color-primary: #65c2a5;
+  --color-primary-container: #23483f;
+  --color-on-primary: #10151c;
+  --color-accent: #65c2a5;
+  --color-attention: #f0b45b;
+  --color-danger: #ff8a76;
+  --color-focus: #86a9ff;
+  --color-success: #65c2a5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}

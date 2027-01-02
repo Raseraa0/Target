@@ -50,6 +50,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--canvas);
+  overflow-x: hidden;
 }
 
 button,
@@ -57,6 +58,13 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+button,
+input,
+textarea,
+select {
+  min-height: 48px;
 }
 
 button,
@@ -110,16 +118,16 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .app-header h1 {
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   font-size: clamp(1.85rem, 8vw, 2.75rem);
   line-height: 1.05;
   letter-spacing: -0.045em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .human-date {
@@ -133,8 +141,8 @@ select:focus-visible {
 .status-indicator {
   display: grid;
   flex: 0 0 auto;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 48px;
+  height: 48px;
   place-items: center;
   color: var(--accent);
   background: var(--accent-soft);
@@ -306,10 +314,12 @@ h4 {
   display: flex;
   align-items: center;
   gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .date-controls button {
-  min-height: 2.7rem;
+  min-width: 48px;
+  min-height: 48px;
   padding: 0.55rem 0.7rem;
   white-space: nowrap;
   font-size: 0.78rem;
@@ -319,9 +329,9 @@ h4 {
 .date-picker {
   position: relative;
   display: grid;
-  width: 2.7rem;
-  min-width: 2.7rem;
-  height: 2.7rem;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
   place-items: center;
   overflow: hidden;
   color: var(--ink);
@@ -342,8 +352,9 @@ h4 {
 .date-picker input {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
   padding: 0;
   opacity: 0;
   cursor: pointer;
@@ -438,7 +449,7 @@ article.tracker {
   z-index: 10;
   top: calc(100% + 0.45rem);
   right: 0;
-  width: 12.5rem;
+  width: min(12.5rem, calc(100vw - 2rem));
   padding: 0.65rem;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -571,6 +582,11 @@ article.tracker {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.calendar-panel {
+  overflow: hidden;
 }
 
 .calendar-toolbar h2 {
@@ -582,23 +598,25 @@ article.tracker {
   display: flex;
   flex: 0 0 auto;
   padding: 0.2rem;
-  background: var(--surface-muted);
-  border-radius: 1rem;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .segmented button {
+  min-height: 48px;
+  min-width: 48px;
   padding: 0.48rem 0.65rem;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--color-text-secondary);
   font-size: 0.76rem;
   font-weight: 750;
 }
 
 .segmented button.active {
-  color: var(--accent);
-  background: var(--surface);
-  box-shadow: 0 2px 7px #26312b16;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
 }
 
 .calendar-navigation {
@@ -623,13 +641,19 @@ article.tracker {
 
 .calendar {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(7, 48px);
   gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
 }
 
 .weekday {
   padding: 0.3rem 0;
-  color: var(--muted);
+  color: var(--color-text-secondary);
   font-size: 0.72rem;
   font-weight: 750;
   text-align: center;
@@ -637,14 +661,14 @@ article.tracker {
 
 .day {
   display: grid;
-  min-width: 0;
+  min-width: 48px;
   min-height: 4.15rem;
   align-content: start;
   padding: 0.48rem;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 0.95rem;
-  background: var(--surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   text-align: left;
 }
 
@@ -653,8 +677,9 @@ article.tracker {
 }
 
 .day.outside {
-  color: #a2aaa5;
-  background: #f6f7f6;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-muted);
+  opacity: 0.72;
 }
 
 :root[data-theme="sombre"] .day.outside {
@@ -663,7 +688,19 @@ article.tracker {
 }
 
 .day.today {
-  border: 2px solid var(--accent);
+  border: 2px solid var(--color-primary);
+}
+
+.day.complet {
+  border-color: color-mix(in srgb, var(--color-success) 65%, var(--color-border));
+}
+
+.day.incomplet {
+  border-color: color-mix(in srgb, var(--color-attention) 65%, var(--color-border));
+}
+
+.day.sans-saisie {
+  border-style: dashed;
 }
 
 .day-dots {
@@ -697,40 +734,42 @@ article.tracker {
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
 }
 
 .summary article {
   display: grid;
-  gap: 0.2rem;
-  padding: 0.95rem;
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-  border-radius: 1.1rem;
+  gap: 0.35rem;
+  padding: 1.25rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-left: 5px solid var(--color-primary);
+  border-radius: var(--radius-md);
 }
 
 .summary strong {
-  font-size: 1.85rem;
+  font-size: var(--font-size-display);
   line-height: 1;
 }
 
 .summary span {
-  color: var(--muted);
-  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-label);
 }
 
 .tracker-summary {
   display: grid;
-  gap: 0.55rem;
-  margin-top: 0.9rem;
+  gap: 0.75rem;
+  margin-top: 1rem;
 }
 
 .tracker-summary article {
-  padding: 0.85rem;
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-  border-radius: 1.1rem;
+  padding: 1rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .tracker-summary article > div {
@@ -739,6 +778,23 @@ article.tracker {
   gap: 0.35rem;
   margin-top: 0.35rem;
   font-size: 0.82rem;
+}
+
+.tracker-select {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.75rem 0 1rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.tracker-select select {
+  min-height: var(--target-size);
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .status-dot {
@@ -775,6 +831,7 @@ article.tracker {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.25rem;
+  flex-wrap: wrap;
 }
 
 .configuration-header h2 {
@@ -784,8 +841,8 @@ article.tracker {
 .configuration-header > button {
   flex: 0 0 auto;
   padding: 0.55rem 0.75rem;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--color-primary);
+  background: var(--color-primary-container);
   border-color: transparent;
   font-weight: 750;
 }
@@ -798,9 +855,9 @@ article.tracker {
 
 .primary-action {
   padding: 0.65rem 0.85rem;
-  color: #ffffff;
-  background: #17202b;
-  border-color: #17202b;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   font-weight: 750;
 }
 
@@ -811,8 +868,8 @@ article.tracker {
 .tracker-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: 0.55rem;
-  margin: 0.75rem 0;
+  gap: 0.75rem;
+  margin: 1rem 0;
 }
 
 .tracker-picker button {
@@ -822,9 +879,9 @@ article.tracker {
   gap: 0.55rem;
   padding: 0.75rem;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: var(--surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
   font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -854,18 +911,18 @@ article.tracker {
 
 .tracker-editor {
   margin-top: 0.75rem;
-  padding: 0.9rem;
+  padding: 1rem;
   background: color-mix(
     in srgb,
     var(--tracker-color) 9%,
-    var(--surface)
+    var(--color-surface)
   );
   border: 1px solid color-mix(
     in srgb,
     var(--tracker-color) 34%,
-    var(--line)
+    var(--color-border)
   );
-  border-radius: 1.15rem;
+  border-radius: var(--radius-lg);
 }
 
 .tracker-editor-header,
@@ -928,10 +985,10 @@ article.tracker {
 }
 
 .subcategory-editor > article {
-  padding: 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
@@ -1014,10 +1071,11 @@ article.tracker {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem;
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .setting-row div {
@@ -1026,18 +1084,20 @@ article.tracker {
 }
 
 .setting-row span {
-  color: var(--muted);
+  color: var(--color-text-secondary);
   font-size: 0.78rem;
   line-height: 1.35;
 }
 
 .toggle {
   position: relative;
-  width: 3.25rem;
-  min-width: 3.25rem;
-  height: 1.85rem;
+  display: flex;
+  width: 52px;
+  min-width: 52px;
+  height: 48px;
   padding: 0.15rem;
-  background: #8d9791;
+  align-items: center;
+  background: var(--color-border);
   border: 0;
   border-radius: 999px;
 }
@@ -1052,15 +1112,24 @@ article.tracker {
 }
 
 .toggle.active {
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .toggle.active span {
-  transform: translateX(1.4rem);
+  transform: translateX(24px);
 }
 
 .settings-group h3 {
   margin-bottom: 0.8rem;
+}
+
+.settings-group {
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-group + .settings-group {
+  margin-top: 1.25rem;
 }
 
 .form-row {
@@ -1078,9 +1147,16 @@ section > label select,
   padding: 0.68rem 0.78rem;
 }
 
+select,
+textarea,
+input {
+  max-width: 100%;
+}
+
 .form-row input:not([type="color"]) {
-  min-width: 10rem;
+  min-width: 0;
   flex: 1;
+  max-width: 100%;
   background: var(--surface);
   scroll-margin-bottom: 7rem;
 }
@@ -1096,10 +1172,10 @@ section > label select,
   grid-template-columns: minmax(0, 1fr) 3.25rem auto;
   gap: 0.55rem;
   align-items: center;
-  padding: 0.65rem;
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  padding: 0.75rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .status-editor input {
@@ -1175,6 +1251,12 @@ section > label {
   margin: 0.65rem 0;
   font-weight: 650;
   text-align: left;
+  min-width: 0;
+}
+
+section > label select {
+  width: 100%;
+  min-width: 0;
 }
 
 .file-button {
@@ -1253,7 +1335,7 @@ section > label {
   }
 
   .summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   }
 
   .config-list article {

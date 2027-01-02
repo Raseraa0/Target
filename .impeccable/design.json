@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-02T15:31:43+01:00",
+  "title": "Design System: Suivi quotidien",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "canvas",
+        "displayName": "Fond de travail",
+        "canonical": "#10151c"
+      },
+      "surface": {
+        "role": "surface",
+        "displayName": "Surface principale",
+        "canonical": "#18212b"
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Émeraude",
+        "canonical": "#65c2a5"
+      }
+    },
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Transitions d'état rapides et stables."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "StatusChip",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "Statut quotidien avec couleur, libellé et état sélectionné.",
+      "html": "<button class=\"ds-status-chip\" aria-pressed=\"false\"><span class=\"ds-status-chip__mark\"></span><span>Bien</span></button>",
+      "css": ".ds-status-chip{min-height:48px;border:1px solid #405260;border-radius:8px;background:#18212b;color:#f1f5f2}.ds-status-chip__mark{display:inline-block;width:22px;height:22px;background:#65c2a5;border-radius:6px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Signaux du jour",
+    "overview": "Le système est une interface Android/PWA nocturne, précise et calme.",
+    "keyCharacteristics": [
+      "Saisie quotidienne visible avant tout.",
+      "Couleur toujours accompagnée de texte et d'un état.",
+      "Navigation fixe Android dans la zone basse.",
+      "Fond sombre de première classe, avec variante claire préservée.",
+      "Composants avec cibles tactiles d'au moins 48 px."
+    ],
+    "rules": [],
+    "dos": [],
+    "donts": []
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "87ebdfb34b3cb64893821dab825f7b2b63043f9b1e01f34a7a3d533f02a68b66"
+  }
+}
