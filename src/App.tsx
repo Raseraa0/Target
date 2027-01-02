@@ -71,6 +71,7 @@ export function App() {
   const [nomSousCategorie, setNomSousCategorie] = useState("");
   const [nomStatut, setNomStatut] = useState("");
   const [couleurStatut, setCouleurStatut] = useState(couleurs[0]);
+  const [couleurTracker, setCouleurTracker] = useState(couleurs[3]);
   const [heureRappel, setHeureRappel] = useState(
     localStorage.getItem("heure-rappel") ?? "20:00",
   );
@@ -245,7 +246,7 @@ export function App() {
     const tracker: Tracker = {
       id: nouvelId(),
       name: nomTracker.trim(),
-      color: couleurs[trackers.length % couleurs.length],
+      color: couleurTracker,
       order: trackers.length,
       active: true,
     };
@@ -408,8 +409,20 @@ export function App() {
         <section>
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Aujourd'hui</p>
-              <h2>{etatDuJour === "complet" ? "Jour complet" : etatDuJour === "incomplet" ? "À compléter" : "Sans saisie"}</h2>
+              <h2 className="date-title">
+                {new Intl.DateTimeFormat("fr-FR", {
+                  day: "2-digit",
+                  month: "long",
+                  year: "numeric",
+                }).format(texteVersDate(date))}
+              </h2>
+              <p className="date-state">
+                {etatDuJour === "complet"
+                  ? "Jour complet"
+                  : etatDuJour === "incomplet"
+                    ? "À compléter"
+                    : "Sans saisie"}
+              </p>
             </div>
             <div className="date-controls">
               <button
@@ -475,7 +488,15 @@ export function App() {
               );
 
             return (
-              <article className="tracker" key={tracker.id}>
+              <article
+                className="tracker"
+                key={tracker.id}
+                style={
+                  {
+                    "--tracker-color": tracker.color,
+                  } as React.CSSProperties
+                }
+              >
                 <div className="tracker-heading">
                   <h3>
                     {tracker.name}
@@ -853,6 +874,14 @@ export function App() {
                     onChange={(event) => setNomTracker(event.target.value)}
                     placeholder="Nouveau tracker"
                   />
+                  <input
+                    aria-label="Couleur du tracker"
+                    type="color"
+                    value={couleurTracker}
+                    onChange={(event) =>
+                      setCouleurTracker(event.target.value)
+                    }
+                  />
                   <button type="button" onClick={() => void ajouterTracker()}>
                     Ajouter
                   </button>
@@ -860,9 +889,29 @@ export function App() {
 
                 <div className="config-list">
                   {trackersActifs.map((tracker) => (
-                    <article key={tracker.id}>
+                    <article
+                      key={tracker.id}
+                      style={
+                        {
+                          "--tracker-color": tracker.color,
+                        } as React.CSSProperties
+                      }
+                    >
                       <strong>{tracker.name}</strong>
                       <div>
+                        <input
+                          aria-label={`Couleur de ${tracker.name}`}
+                          type="color"
+                          value={tracker.color}
+                          onChange={(event) =>
+                            void trackerRepository
+                              .save({
+                                ...tracker,
+                                color: event.target.value,
+                              })
+                              .then(chargerDonnees)
+                          }
+                        />
                         <button
                           type="button"
                           onClick={() => void modifierTracker(tracker)}
@@ -881,7 +930,16 @@ export function App() {
                 </div>
               </div>
 
-              <div className="settings-group">
+              <div
+                className="settings-group tracker-settings-group"
+                style={
+                  {
+                    "--tracker-color":
+                      trackers.find((tracker) => tracker.id === trackerSelectionne)
+                        ?.color ?? "var(--accent)",
+                  } as React.CSSProperties
+                }
+              >
                 <h3>Sous-catégories</h3>
                 <label>
                   Tracker

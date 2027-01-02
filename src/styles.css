@@ -281,6 +281,19 @@ h4 {
   margin: 0;
 }
 
+.date-title {
+  font-size: clamp(1.75rem, 8vw, 2.5rem);
+  line-height: 1.05;
+  text-transform: capitalize;
+}
+
+.date-state {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
 .section-heading input {
   width: 10.25rem;
   min-width: 0;
@@ -306,6 +319,30 @@ h4 {
 .tracker {
   padding: 1.1rem 0;
   border-top: 1px solid var(--line);
+}
+
+.tracker:first-of-type {
+  border-top-color: color-mix(
+    in srgb,
+    var(--tracker-color) 55%,
+    var(--line)
+  );
+}
+
+article.tracker {
+  margin: 0.65rem 0;
+  padding: 0.9rem;
+  background: color-mix(
+    in srgb,
+    var(--tracker-color) 12%,
+    var(--surface)
+  );
+  border: 1px solid color-mix(
+    in srgb,
+    var(--tracker-color) 34%,
+    var(--line)
+  );
+  border-radius: 1.15rem;
 }
 
 .tracker h3 {
@@ -684,6 +721,21 @@ h4 {
   border-top: 1px solid var(--line);
 }
 
+.tracker-settings-group {
+  padding: 0.9rem;
+  background: color-mix(
+    in srgb,
+    var(--tracker-color) 12%,
+    var(--surface)
+  );
+  border: 1px solid color-mix(
+    in srgb,
+    var(--tracker-color) 34%,
+    var(--line)
+  );
+  border-radius: 1.15rem;
+}
+
 .configuration-header {
   display: flex;
   align-items: flex-end;
@@ -796,6 +848,19 @@ section > label select,
   background: var(--surface-muted);
   border: 1px solid var(--line);
   border-radius: 1rem;
+}
+
+.config-list article[style] {
+  background: color-mix(
+    in srgb,
+    var(--tracker-color) 12%,
+    var(--surface)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--tracker-color) 34%,
+    var(--line)
+  );
 }
 
 .config-list article strong {
