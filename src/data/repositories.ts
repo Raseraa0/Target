@@ -89,6 +89,13 @@ export const dailyRepository = {
     await database.entries.put(entry);
   },
 
+  async deleteEntry(date: string, subcategoryId: string): Promise<void> {
+    await database.entries
+      .where("[date+subcategoryId]")
+      .equals([date, subcategoryId])
+      .delete();
+  },
+
   async getComment(date: string): Promise<DailyComment | undefined> {
     return database.comments.get(date);
   },

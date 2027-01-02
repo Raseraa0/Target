@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { database } from "../src/data/database";
 import {
   applicationDataRepository,
+  dailyRepository,
   subcategoryRepository,
   trackerRepository,
 } from "../src/data/repositories";
@@ -34,6 +35,22 @@ describe("trackerRepository", () => {
     await trackerRepository.save(tracker);
 
     await expect(trackerRepository.getAll()).resolves.toEqual([tracker]);
+  });
+
+  describe("dailyRepository", () => {
+    it("supprime une gommette pour permettre de la renseigner plus tard", async () => {
+      const entree = {
+        id: "2027-01-02:course-seance",
+        date: "2027-01-02",
+        subcategoryId: "course-seance",
+        statusId: "course-seance-1",
+      };
+      await dailyRepository.saveEntry(entree);
+
+      await dailyRepository.deleteEntry(entree.date, entree.subcategoryId);
+
+      await expect(dailyRepository.getEntries(entree.date)).resolves.toEqual([]);
+    });
   });
 
   it("met à jour un tracker existant", async () => {

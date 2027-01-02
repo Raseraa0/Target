@@ -5,7 +5,9 @@ type IconName =
   | "settings"
   | "previous"
   | "next"
-  | "check";
+  | "check"
+  | "help"
+  | "alert";
 
 interface IconProps {
   name: IconName;
@@ -36,13 +38,27 @@ export function Icon({ name, size = 24, className = "" }: IconProps) {
     ),
     settings: (
       <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V20h-2.5v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6v-2.5h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1L9 6.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V5h2.5v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1V14h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+        <path d="M4 7h16M4 17h16" />
+        <circle cx="9" cy="7" r="2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="17" r="2" fill="currentColor" stroke="none" />
       </>
     ),
     previous: <path d="m15 18-6-6 6-6" />,
     next: <path d="m9 18 6-6-6-6" />,
     check: <path d="m5 12 4 4L19 6" />,
+    help: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.7 9a2.4 2.4 0 1 1 3.7 2c-.9.6-1.4 1-1.4 2" />
+        <path d="M12 17h.01" />
+      </>
+    ),
+    alert: (
+      <>
+        <path d="M12 3 2.8 19h18.4L12 3Z" />
+        <path d="M12 9v4M12 16h.01" />
+      </>
+    ),
   };
 
   return (

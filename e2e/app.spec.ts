@@ -10,14 +10,14 @@ test("affiche les trackers exemples au premier lancement", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Muscu" })).toBeVisible();
 });
 
-test("affiche les trackers sans leurs noms de sous-catégorie", async ({ page }) => {
+test("affiche les trackers avec leurs sous-catégories", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Course", exact: true }))
     .toBeVisible();
-  await expect(page.getByRole("button", { name: "Bien", exact: true }).first())
+  await expect(page.getByRole("button", { name: /Bien/ }).first())
     .toBeVisible();
-  await expect(page.getByText("Séance", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Séance", { exact: true }).first()).toBeVisible();
 });
 
 test("reste utilisable à une largeur Pixel étroite", async ({ page }) => {
@@ -35,9 +35,25 @@ test("reste utilisable à une largeur Pixel étroite", async ({ page }) => {
   ).toBe(true);
 });
 
+test("revient à aujourd'hui et permet de désélectionner une gommette", async ({ page }) => {
+  await page.goto("/");
+  const date = page.getByRole("textbox", { name: "Date suivie" });
+  await date.fill("2027-01-01");
+  await page.locator(".date-controls")
+    .getByRole("button", { name: "Aujourd'hui", exact: true })
+    .click();
+  await expect(date).toHaveValue(new Date().toISOString().slice(0, 10));
+
+  const bien = page.getByRole("button", { name: /Séance : Bien/ }).first();
+  await bien.click();
+  await expect(bien).toHaveClass(/selected/);
+  await bien.click();
+  await expect(bien).not.toHaveClass(/selected/);
+});
+
 test("change de mois et affiche une semaine avec des pastilles", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Bien", exact: true }).first().click();
+  await page.getByRole("button", { name: /Bien/ }).first().click();
   await page.getByRole("button", { name: "Calendrier" }).click();
 
   const moisInitial = await page.locator(".calendar-toolbar h2").textContent();

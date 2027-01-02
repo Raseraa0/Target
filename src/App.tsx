@@ -194,6 +194,17 @@ export function App() {
   }, [etatDuJour, heureRappel]);
 
   async function choisirStatut(subcategoryId: string, statusId: string) {
+    const existante = gommettesDuJour.get(subcategoryId);
+    if (existante === statusId) {
+      await dailyRepository.deleteEntry(date, subcategoryId);
+      setEntries((courantes) =>
+        courantes.filter(
+          (item) => item.date !== date || item.subcategoryId !== subcategoryId,
+        ),
+      );
+      return;
+    }
+
     const entree: DailyEntry = {
       id: `${date}:${subcategoryId}`,
       date,
@@ -385,60 +396,134 @@ export function App() {
               <p className="eyebrow">Aujourd'hui</p>
               <h2>{etatDuJour === "complet" ? "Jour complet" : etatDuJour === "incomplet" ? "À compléter" : "Sans saisie"}</h2>
             </div>
-            <input
-              aria-label="Date suivie"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
+            <div className="date-controls">
+              <input
+                aria-label="Date suivie"
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+              <button type="button" onClick={() => setDate(dateLocale())}>
+                Aujourd'hui
+              </button>
+            </div>
           </div>
 
-          {trackersActifs.map((tracker) => (
-            <article className="tracker" key={tracker.id}>
-              <h3>
-                <span
-                  className="tracker-dot"
-                  style={{ backgroundColor: tracker.color }}
-                />
-                {tracker.name}
-              </h3>
-              {subcategories
-                .filter(
-                  (item) => item.trackerId === tracker.id && item.active,
-                )
-                .map((item) => (
-                  <div className="subcategory" key={item.id}>
-                    <div
-                      className="statuses"
-                      aria-label={`Sous-catégorie ${item.order + 1}`}
-                    >
-                      {statuses
-                        .filter((statut) => statut.subcategoryId === item.id)
-                        .map((statut) => (
-                          <button
-                            key={statut.id}
-                            type="button"
-                            className={
-                              gommettesDuJour.get(item.id) === statut.id
-                                ? "status selected"
-                                : "status"
-                            }
-                            style={{
-                              "--status-color": statut.color,
-                            } as React.CSSProperties}
-                            onClick={() =>
-                              void choisirStatut(item.id, statut.id)
-                            }
-                          >
-                            <span />
+          {trackersActifs.map((tracker) => {
+            const sousCategoriesTracker = subcategories.filter(
+              (item) => item.trackerId === tracker.id && item.active,
+            );
+            const couleursTracker = sousCategoriesTracker.flatMap((item) => {
+              const statut = statutParId.get(gommettesDuJour.get(item.id) ?? "");
+              return statut ? [statut.color] : [];
+            });
+            const couleurTracker = couleurMoyenne(couleursTracker);
+            const trackerIncomplet =
+              date <= dateLocale() &&
+              sousCategoriesTracker.some(
+                (item) => !gommettesDuJour.has(item.id),
+              );
+            const statutsPossibles = statuses
+              .filter((statut) =>
+                sousCategoriesTracker.some(
+                  (item) => item.id === statut.subcategoryId,
+                ),
+              )
+              .filter(
+                (statut, index, tous) =>
+                  tous.findIndex(
+                    (candidate) => candidate.label === statut.label,
+                  ) === index,
+              );
+
+            return (
+              <article className="tracker" key={tracker.id}>
+                <div className="tracker-heading">
+                  <h3>
+                    <span
+                      className="tracker-dot"
+                      style={{
+                        backgroundColor: couleurTracker ?? tracker.color,
+                      }}
+                    />
+                    {tracker.name}
+                  </h3>
+                  <div className="tracker-indicators">
+                    {trackerIncomplet && (
+                      <span
+                        className="tracker-alert"
+                        aria-label="Ce tracker reste à compléter"
+                        title="À compléter"
+                      >
+                        <Icon name="alert" size={17} />
+                      </span>
+                    )}
+                    <details className="status-helper">
+                      <summary
+                        aria-label={`Statuts possibles pour ${tracker.name}`}
+                      >
+                        <Icon name="help" size={17} />
+                      </summary>
+                      <div className="status-helper-list">
+                        {statutsPossibles.map((statut) => (
+                          <span key={statut.id}>
+                            <i style={{ backgroundColor: statut.color }} />
                             {statut.label}
-                          </button>
+                          </span>
                         ))}
-                    </div>
+                      </div>
+                    </details>
                   </div>
-                ))}
-            </article>
-          ))}
+                </div>
+
+                {sousCategoriesTracker.map((item) => {
+                  const statutSelectionne = statutParId.get(
+                    gommettesDuJour.get(item.id) ?? "",
+                  );
+                  return (
+                    <div
+                      className="subcategory"
+                      key={item.id}
+                      style={{
+                        "--selected-status":
+                          statutSelectionne?.color ?? "var(--surface)",
+                      } as React.CSSProperties}
+                    >
+                      <span className="subcategory-name">{item.name}</span>
+                      <div
+                        className="statuses"
+                        aria-label={`Sous-catégorie ${item.order + 1}`}
+                      >
+                        {statuses
+                          .filter((statut) => statut.subcategoryId === item.id)
+                          .map((statut) => (
+                            <button
+                              key={statut.id}
+                              type="button"
+                              className={
+                                gommettesDuJour.get(item.id) === statut.id
+                                  ? "status selected"
+                                  : "status"
+                              }
+                              style={{
+                                "--status-color": statut.color,
+                              } as React.CSSProperties}
+                              aria-label={`${item.name} : ${statut.label}`}
+                              title={statut.label}
+                              onClick={() =>
+                                void choisirStatut(item.id, statut.id)
+                              }
+                            >
+                              <span />
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </article>
+            );
+          })}
 
           <label className="comment">
             Commentaire du jour
