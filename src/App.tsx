@@ -26,6 +26,7 @@ import type {
 
 type Onglet = "aujourd-hui" | "calendrier" | "synthese" | "configuration";
 type VueCalendrier = "mois" | "semaine";
+type VueConfiguration = "suivi" | "reglages";
 
 const couleurs = ["#d95f59", "#d89b3c", "#4f8a63", "#597ca8", "#8871a8"];
 
@@ -74,6 +75,11 @@ export function App() {
     localStorage.getItem("heure-rappel") ?? "20:00",
   );
   const [rappelVisible, setRappelVisible] = useState(false);
+  const [vueConfiguration, setVueConfiguration] =
+    useState<VueConfiguration>("suivi");
+  const [modeSombre, setModeSombre] = useState(
+    localStorage.getItem("theme") === "sombre",
+  );
   const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>("mois");
   const [dateCalendrier, setDateCalendrier] = useState(
     texteVersDate(dateLocale()),
@@ -100,9 +106,18 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void dailyRepository.getComment(date).then((result) =>
-      setCommentaire(result?.text ?? ""),
-    );
+    document.documentElement.dataset.theme = modeSombre ? "sombre" : "clair";
+    localStorage.setItem("theme", modeSombre ? "sombre" : "clair");
+  }, [modeSombre]);
+
+  useEffect(() => {
+    let annule = false;
+    void dailyRepository.getComment(date).then((result) => {
+      if (!annule) setCommentaire(result?.text ?? "");
+    });
+    return () => {
+      annule = true;
+    };
   }, [date]);
 
   const sousCategoriesActives = useMemo(
@@ -397,14 +412,42 @@ export function App() {
               <h2>{etatDuJour === "complet" ? "Jour complet" : etatDuJour === "incomplet" ? "À compléter" : "Sans saisie"}</h2>
             </div>
             <div className="date-controls">
+              <button
+                type="button"
+                aria-label="Jour précédent"
+                onClick={() =>
+                  setDate(
+                    dateVersTexte(
+                      ajouterJours(texteVersDate(date || dateLocale()), -1),
+                    ),
+                  )
+                }
+              >
+                <Icon name="previous" size={17} />
+              </button>
               <input
                 aria-label="Date suivie"
                 type="date"
                 value={date}
-                onChange={(event) => setDate(event.target.value)}
+                onChange={(event) => {
+                  if (event.target.value) setDate(event.target.value);
+                }}
               />
               <button type="button" onClick={() => setDate(dateLocale())}>
                 Aujourd'hui
+              </button>
+              <button
+                type="button"
+                aria-label="Jour suivant"
+                onClick={() =>
+                  setDate(
+                    dateVersTexte(
+                      ajouterJours(texteVersDate(date || dateLocale()), 1),
+                    ),
+                  )
+                }
+              >
+                <Icon name="next" size={17} />
               </button>
             </div>
           </div>
@@ -774,168 +817,237 @@ export function App() {
 
       {onglet === "configuration" && (
         <section>
-          <p className="eyebrow">Configuration</p>
-          <h2>Mes trackers</h2>
-          <div className="form-row">
-            <input
-              aria-label="Nom du nouveau tracker"
-              value={nomTracker}
-              onChange={(event) => setNomTracker(event.target.value)}
-              placeholder="Nouveau tracker"
-            />
-            <button type="button" onClick={() => void ajouterTracker()}>
-              Ajouter
-            </button>
-          </div>
-
-          <div className="config-list">
-            {trackersActifs.map((tracker) => (
-              <article key={tracker.id}>
-                <strong>{tracker.name}</strong>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => void modifierTracker(tracker)}
-                  >
-                    Modifier
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void supprimerTracker(tracker)}
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          <label>
-            Tracker
-            <select
-              value={trackerSelectionne}
-              onChange={(event) => setTrackerSelectionne(event.target.value)}
-            >
-              <option value="">Choisir un tracker</option>
-              {trackersActifs.map((tracker) => (
-                <option value={tracker.id} key={tracker.id}>
-                  {tracker.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="form-row">
-            <input
-              aria-label="Nom de la sous-catégorie"
-              value={nomSousCategorie}
-              onChange={(event) => setNomSousCategorie(event.target.value)}
-              placeholder="Nouvelle sous-catégorie"
-            />
-            <button type="button" onClick={() => void ajouterSousCategorie()}>
-              Ajouter
-            </button>
-          </div>
-
-          <label>
-            Sous-catégorie
-            <select
-              value={sousCategorieSelectionnee}
-              onChange={(event) =>
-                setSousCategorieSelectionnee(event.target.value)
+          <div className="configuration-header">
+            <div>
+              <p className="eyebrow">
+                {vueConfiguration === "suivi"
+                  ? "Configuration"
+                  : "Préférences"}
+              </p>
+              <h2>
+                {vueConfiguration === "suivi"
+                  ? "Mes trackers"
+                  : "Réglages"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setVueConfiguration((courante) =>
+                  courante === "suivi" ? "reglages" : "suivi",
+                )
               }
             >
-              <option value="">Choisir une sous-catégorie</option>
-              {subcategories
-                .filter((item) => item.trackerId === trackerSelectionne)
-                .map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-
-          <div className="config-list">
-            {subcategories
-              .filter((item) => item.trackerId === trackerSelectionne)
-              .map((item) => (
-                <article key={item.id}>
-                  <strong>{item.name}</strong>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => void modifierSousCategorie(item)}
-                    >
-                      Modifier
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void supprimerSousCategorie(item)}
-                    >
-                      Supprimer
-                    </button>
-                  </div>
-                </article>
-              ))}
-          </div>
-
-          <div className="form-row">
-            <input
-              aria-label="Libellé du statut"
-              value={nomStatut}
-              onChange={(event) => setNomStatut(event.target.value)}
-              placeholder="Nouveau statut"
-            />
-            <input
-              aria-label="Couleur du statut"
-              type="color"
-              value={couleurStatut}
-              onChange={(event) => setCouleurStatut(event.target.value)}
-            />
-            <button type="button" onClick={() => void ajouterStatut()}>
-              Ajouter
+              {vueConfiguration === "suivi" ? "Réglages" : "Configuration"}
             </button>
           </div>
 
-          <div className="settings-group">
-            <h3>Rappels</h3>
-            <div className="form-row">
-              <input
-                aria-label="Heure du rappel"
-                type="time"
-                value={heureRappel}
-                onChange={(event) => setHeureRappel(event.target.value)}
-              />
-              <button type="button" onClick={() => void activerRappel()}>
-                Enregistrer
-              </button>
-            </div>
-            <p className="hint">
-              Les notifications PWA peuvent être limitées par Chrome/Android.
-              Le rappel visible reste disponible dans l'application.
-            </p>
-          </div>
+          {vueConfiguration === "suivi" ? (
+            <>
+              <div className="settings-group">
+                <h3>Trackers</h3>
+                <div className="form-row">
+                  <input
+                    aria-label="Nom du nouveau tracker"
+                    value={nomTracker}
+                    onChange={(event) => setNomTracker(event.target.value)}
+                    placeholder="Nouveau tracker"
+                  />
+                  <button type="button" onClick={() => void ajouterTracker()}>
+                    Ajouter
+                  </button>
+                </div>
 
-          <div className="settings-group">
-            <h3>Données locales</h3>
-            <div className="form-row">
-              <button type="button" onClick={() => void exporter()}>
-                Exporter JSON
-              </button>
-              <label className="file-button">
-                Importer JSON
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={(event) => {
-                    const fichier = event.target.files?.[0];
-                    if (fichier) void importer(fichier);
-                  }}
-                />
-              </label>
-            </div>
-          </div>
+                <div className="config-list">
+                  {trackersActifs.map((tracker) => (
+                    <article key={tracker.id}>
+                      <strong>{tracker.name}</strong>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => void modifierTracker(tracker)}
+                        >
+                          Modifier
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void supprimerTracker(tracker)}
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <h3>Sous-catégories</h3>
+                <label>
+                  Tracker
+                  <select
+                    value={trackerSelectionne}
+                    onChange={(event) =>
+                      setTrackerSelectionne(event.target.value)
+                    }
+                  >
+                    <option value="">Choisir un tracker</option>
+                    {trackersActifs.map((tracker) => (
+                      <option value={tracker.id} key={tracker.id}>
+                        {tracker.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="form-row">
+                  <input
+                    aria-label="Nom de la sous-catégorie"
+                    value={nomSousCategorie}
+                    onChange={(event) =>
+                      setNomSousCategorie(event.target.value)
+                    }
+                    placeholder="Nouvelle sous-catégorie"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void ajouterSousCategorie()}
+                  >
+                    Ajouter
+                  </button>
+                </div>
+
+                <label>
+                  Sous-catégorie
+                  <select
+                    value={sousCategorieSelectionnee}
+                    onChange={(event) =>
+                      setSousCategorieSelectionnee(event.target.value)
+                    }
+                  >
+                    <option value="">Choisir une sous-catégorie</option>
+                    {subcategories
+                      .filter(
+                        (item) => item.trackerId === trackerSelectionne,
+                      )
+                      .map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                <div className="config-list">
+                  {subcategories
+                    .filter((item) => item.trackerId === trackerSelectionne)
+                    .map((item) => (
+                      <article key={item.id}>
+                        <strong>{item.name}</strong>
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => void modifierSousCategorie(item)}
+                          >
+                            Modifier
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void supprimerSousCategorie(item)}
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <h3>Statuts</h3>
+                <div className="form-row">
+                  <input
+                    aria-label="Libellé du statut"
+                    value={nomStatut}
+                    onChange={(event) => setNomStatut(event.target.value)}
+                    placeholder="Nouveau statut"
+                  />
+                  <input
+                    aria-label="Couleur du statut"
+                    type="color"
+                    value={couleurStatut}
+                    onChange={(event) =>
+                      setCouleurStatut(event.target.value)
+                    }
+                  />
+                  <button type="button" onClick={() => void ajouterStatut()}>
+                    Ajouter
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="settings-group">
+                <h3>Apparence</h3>
+                <div className="setting-row">
+                  <div>
+                    <strong>Mode sombre</strong>
+                    <span>Contraste élevé pour les environnements peu éclairés.</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={modeSombre ? "toggle active" : "toggle"}
+                    role="switch"
+                    aria-checked={modeSombre}
+                    aria-label="Mode sombre"
+                    onClick={() => setModeSombre((courant) => !courant)}
+                  >
+                    <span />
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <h3>Rappels</h3>
+                <div className="form-row">
+                  <input
+                    aria-label="Heure du rappel"
+                    type="time"
+                    value={heureRappel}
+                    onChange={(event) => setHeureRappel(event.target.value)}
+                  />
+                  <button type="button" onClick={() => void activerRappel()}>
+                    Enregistrer
+                  </button>
+                </div>
+                <p className="hint">
+                  Les notifications PWA peuvent être limitées par Chrome/Android.
+                  Le rappel visible reste disponible dans l'application.
+                </p>
+              </div>
+
+              <div className="settings-group">
+                <h3>Données locales</h3>
+                <div className="form-row">
+                  <button type="button" onClick={() => void exporter()}>
+                    Exporter JSON
+                  </button>
+                  <label className="file-button">
+                    Importer JSON
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={(event) => {
+                        const fichier = event.target.files?.[0];
+                        if (fichier) void importer(fichier);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </>
+          )}
         </section>
       )}
     </main>

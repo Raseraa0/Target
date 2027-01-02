@@ -42,13 +42,32 @@ test("revient à aujourd'hui et permet de désélectionner une gommette", async 
   await page.locator(".date-controls")
     .getByRole("button", { name: "Aujourd'hui", exact: true })
     .click();
-  await expect(date).toHaveValue(new Date().toISOString().slice(0, 10));
+  const aujourdHui = await page.evaluate(() => {
+    const maintenant = new Date();
+    return [
+      maintenant.getFullYear(),
+      String(maintenant.getMonth() + 1).padStart(2, "0"),
+      String(maintenant.getDate()).padStart(2, "0"),
+    ].join("-");
+  });
+  await expect(date).toHaveValue(aujourdHui);
 
   const bien = page.getByRole("button", { name: /Séance : Bien/ }).first();
   await bien.click();
   await expect(bien).toHaveClass(/selected/);
   await bien.click();
   await expect(bien).not.toHaveClass(/selected/);
+});
+
+test("navigue d'un jour avec les boutons précédent et suivant", async ({ page }) => {
+  await page.goto("/");
+  const date = page.getByRole("textbox", { name: "Date suivie" });
+  const valeurInitiale = await date.inputValue();
+
+  await page.getByRole("button", { name: "Jour précédent" }).click();
+  await expect(date).not.toHaveValue(valeurInitiale);
+  await page.getByRole("button", { name: "Jour suivant" }).click();
+  await expect(date).toHaveValue(valeurInitiale);
 });
 
 test("change de mois et affiche une semaine avec des pastilles", async ({ page }) => {
@@ -79,4 +98,16 @@ test("la synthèse ne présente que les jours complets et incomplets saisis", as
 
   await expect(page.locator(".summary article")).toHaveCount(2);
   await expect(page.getByText(/sans saisie/i)).toHaveCount(0);
+});
+
+test("sépare la configuration des réglages", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Réglages" }).first().click();
+  await page.locator("section")
+    .getByRole("button", { name: "Réglages", exact: true })
+    .click();
+
+  await expect(page.getByRole("heading", { name: "Réglages" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Mode sombre" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mes trackers" })).toHaveCount(0);
 });
