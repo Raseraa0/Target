@@ -51,6 +51,24 @@ describe("trackerRepository", () => {
 
       await expect(dailyRepository.getEntries(entree.date)).resolves.toEqual([]);
     });
+
+    describe("statusRepository", () => {
+      it("supprime un statut configuré", async () => {
+        const statut = {
+          id: "course-seance-bien",
+          subcategoryId: "course-seance",
+          label: "Bien",
+          color: "#10b981",
+          order: 3,
+        };
+        const { statusRepository } = await import("../src/data/repositories");
+        await statusRepository.save(statut);
+
+        await statusRepository.delete(statut.id);
+
+        await expect(statusRepository.getAll()).resolves.toEqual([]);
+      });
+    });
   });
 
   it("met à jour un tracker existant", async () => {

@@ -327,6 +327,24 @@ export function App() {
     await chargerDonnees();
   }
 
+  async function modifierStatut(
+    statut: Status,
+    modification: Partial<Pick<Status, "label" | "color">>,
+  ) {
+    if ("label" in modification && !modification.label?.trim()) return;
+    await statusRepository.save({ ...statut, ...modification });
+    await chargerDonnees();
+  }
+
+  async function supprimerStatut(statut: Status) {
+    const confirmation = window.confirm(
+      `Supprimer le statut « ${statut.label} » ?`,
+    );
+    if (!confirmation) return;
+    await statusRepository.delete(statut.id);
+    await chargerDonnees();
+  }
+
   async function exporter() {
     const exportation = await applicationDataRepository.exportAll();
     const blob = new Blob([JSON.stringify(exportation, null, 2)], {
@@ -438,14 +456,18 @@ export function App() {
               >
                 <Icon name="previous" size={17} />
               </button>
-              <input
-                aria-label="Date suivie"
-                type="date"
-                value={date}
-                onChange={(event) => {
-                  if (event.target.value) setDate(event.target.value);
-                }}
-              />
+              <label className="date-picker">
+                <Icon name="calendar" size={18} />
+                <span>Choisir une date</span>
+                <input
+                  aria-label="Date suivie"
+                  type="date"
+                  value={date}
+                  onChange={(event) => {
+                    if (event.target.value) setDate(event.target.value);
+                  }}
+                />
+              </label>
               <button type="button" onClick={() => setDate(dateLocale())}>
                 Aujourd'hui
               </button>
@@ -1041,6 +1063,44 @@ export function App() {
                   <button type="button" onClick={() => void ajouterStatut()}>
                     Ajouter
                   </button>
+                </div>
+
+                <div className="status-editor">
+                  {statuses
+                    .filter(
+                      (statut) =>
+                        statut.subcategoryId === sousCategorieSelectionnee,
+                    )
+                    .map((statut) => (
+                      <article key={statut.id}>
+                        <input
+                          aria-label={`Libellé du statut ${statut.label}`}
+                          value={statut.label}
+                          onChange={(event) =>
+                            void modifierStatut(statut, {
+                              label: event.target.value,
+                            })
+                          }
+                        />
+                        <input
+                          aria-label={`Couleur du statut ${statut.label}`}
+                          type="color"
+                          value={statut.color}
+                          onChange={(event) =>
+                            void modifierStatut(statut, {
+                              color: event.target.value,
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Supprimer ${statut.label}`}
+                          onClick={() => void supprimerStatut(statut)}
+                        >
+                          Supprimer
+                        </button>
+                      </article>
+                    ))}
                 </div>
               </div>
             </>

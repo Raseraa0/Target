@@ -78,6 +78,10 @@ export const statusRepository = {
   async save(status: Status): Promise<void> {
     await database.statuses.put(status);
   },
+
+  async delete(id: string): Promise<void> {
+    await database.statuses.delete(id);
+  },
 };
 
 export const dailyRepository = {

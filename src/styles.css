@@ -316,6 +316,39 @@ h4 {
   font-weight: 750;
 }
 
+.date-picker {
+  position: relative;
+  display: grid;
+  width: 2.7rem;
+  min-width: 2.7rem;
+  height: 2.7rem;
+  place-items: center;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.date-picker span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.date-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .tracker {
   padding: 1.1rem 0;
   border-top: 1px solid var(--line);
@@ -833,6 +866,42 @@ section > label select,
   scroll-margin-bottom: 7rem;
 }
 
+.status-editor {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.status-editor article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.25rem auto;
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.65rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.status-editor input {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  background: var(--surface);
+}
+
+.status-editor input[type="color"] {
+  width: 3.25rem;
+  height: 2.45rem;
+  padding: 0.2rem;
+}
+
+.status-editor button {
+  padding: 0.55rem 0.65rem;
+  color: var(--danger);
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+
 .config-list {
   display: grid;
   gap: 0.5rem;
@@ -932,7 +1001,7 @@ section > label {
   }
 
   .date-controls input {
-    flex: 1;
+    flex: 0 0 auto;
   }
 
   .subcategory {
