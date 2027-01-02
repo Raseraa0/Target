@@ -8,6 +8,7 @@ import {
 } from "./data/repositories";
 import { initialiserExemples } from "./features/configuration/seed";
 import { calculerEtatJour } from "./domain/day-state";
+import { Icon } from "./components/Icon";
 import {
   ajouterJours,
   construireDatesDeSemaine,
@@ -329,10 +330,20 @@ export function App() {
 
   return (
     <main className="app">
-      <header>
-        <p className="eyebrow">Suivi personnel 2027</p>
-        <h1>Suivi quotidien</h1>
-        <p>Une vue douce de ce que tu as réellement fait.</p>
+      <header className="app-header">
+        <div className="app-title-row">
+          <h1>Suivi quotidien</h1>
+          <span className="status-indicator" aria-label="Application locale">
+            <Icon name="check" size={14} />
+          </span>
+        </div>
+        <p className="human-date">
+          {new Intl.DateTimeFormat("fr-FR", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          }).format(new Date())}
+        </p>
       </header>
 
       {rappelVisible && (
@@ -349,17 +360,19 @@ export function App() {
 
       <nav aria-label="Navigation principale">
         {[
-          ["aujourd-hui", "Aujourd'hui"],
-          ["calendrier", "Calendrier"],
-          ["synthese", "Synthèse"],
-          ["configuration", "Réglages"],
-        ].map(([cle, libelle]) => (
+          ["aujourd-hui", "Aujourd'hui", "today"],
+          ["calendrier", "Calendrier", "calendar"],
+          ["synthese", "Synthèse", "chart"],
+          ["configuration", "Réglages", "settings"],
+        ].map(([cle, libelle, icone]) => (
           <button
             key={cle}
             type="button"
             className={onglet === cle ? "active" : ""}
             onClick={() => setOnglet(cle as Onglet)}
+            aria-current={onglet === cle ? "page" : undefined}
           >
+            <Icon name={icone as "today" | "calendar" | "chart" | "settings"} />
             {libelle}
           </button>
         ))}
@@ -369,8 +382,8 @@ export function App() {
         <section>
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Saisie du jour</p>
-              <h2>{etatDuJour === "complet" ? "Jour complet" : etatDuJour === "incomplet" ? "Il reste des éléments" : "Aucune saisie"}</h2>
+              <p className="eyebrow">Aujourd'hui</p>
+              <h2>{etatDuJour === "complet" ? "Jour complet" : etatDuJour === "incomplet" ? "À compléter" : "Sans saisie"}</h2>
             </div>
             <input
               aria-label="Date suivie"
@@ -491,7 +504,7 @@ export function App() {
                 )
               }
             >
-              ‹
+              <Icon name="previous" />
             </button>
             <button
               type="button"
@@ -516,7 +529,7 @@ export function App() {
                 )
               }
             >
-              ›
+              <Icon name="next" />
             </button>
           </div>
 
@@ -802,39 +815,43 @@ export function App() {
             </button>
           </div>
 
-          <h3>Rappels</h3>
-          <div className="form-row">
-            <input
-              aria-label="Heure du rappel"
-              type="time"
-              value={heureRappel}
-              onChange={(event) => setHeureRappel(event.target.value)}
-            />
-            <button type="button" onClick={() => void activerRappel()}>
-              Enregistrer
-            </button>
-          </div>
-          <p className="hint">
-            Les notifications PWA peuvent être limitées par Chrome/Android.
-            Le rappel visible reste disponible dans l'application.
-          </p>
-
-          <h3>Données locales</h3>
-          <div className="form-row">
-            <button type="button" onClick={() => void exporter()}>
-              Exporter JSON
-            </button>
-            <label className="file-button">
-              Importer JSON
+          <div className="settings-group">
+            <h3>Rappels</h3>
+            <div className="form-row">
               <input
-                type="file"
-                accept=".json,application/json"
-                onChange={(event) => {
-                  const fichier = event.target.files?.[0];
-                  if (fichier) void importer(fichier);
-                }}
+                aria-label="Heure du rappel"
+                type="time"
+                value={heureRappel}
+                onChange={(event) => setHeureRappel(event.target.value)}
               />
-            </label>
+              <button type="button" onClick={() => void activerRappel()}>
+                Enregistrer
+              </button>
+            </div>
+            <p className="hint">
+              Les notifications PWA peuvent être limitées par Chrome/Android.
+              Le rappel visible reste disponible dans l'application.
+            </p>
+          </div>
+
+          <div className="settings-group">
+            <h3>Données locales</h3>
+            <div className="form-row">
+              <button type="button" onClick={() => void exporter()}>
+                Exporter JSON
+              </button>
+              <label className="file-button">
+                Importer JSON
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(event) => {
+                    const fichier = event.target.files?.[0];
+                    if (fichier) void importer(fichier);
+                  }}
+                />
+              </label>
+            </div>
           </div>
         </section>
       )}
