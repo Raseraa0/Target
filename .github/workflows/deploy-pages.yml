@@ -2,7 +2,7 @@ name: Deployer la PWA sur GitHub Pages
 
 on:
   push:
-    branches: [master]
+    branches: [master, refonte]
   workflow_dispatch:
 
 permissions:
