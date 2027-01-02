@@ -413,11 +413,6 @@ export function App() {
             const sousCategoriesTracker = subcategories.filter(
               (item) => item.trackerId === tracker.id && item.active,
             );
-            const couleursTracker = sousCategoriesTracker.flatMap((item) => {
-              const statut = statutParId.get(gommettesDuJour.get(item.id) ?? "");
-              return statut ? [statut.color] : [];
-            });
-            const couleurTracker = couleurMoyenne(couleursTracker);
             const trackerIncomplet =
               date <= dateLocale() &&
               sousCategoriesTracker.some(
@@ -440,12 +435,6 @@ export function App() {
               <article className="tracker" key={tracker.id}>
                 <div className="tracker-heading">
                   <h3>
-                    <span
-                      className="tracker-dot"
-                      style={{
-                        backgroundColor: couleurTracker ?? tracker.color,
-                      }}
-                    />
                     {tracker.name}
                   </h3>
                   <div className="tracker-indicators">
@@ -489,7 +478,9 @@ export function App() {
                           statutSelectionne?.color ?? "var(--surface)",
                       } as React.CSSProperties}
                     >
-                      <span className="subcategory-name">{item.name}</span>
+                      <span className="subcategory-name" title={item.name}>
+                        {item.name}
+                      </span>
                       <div
                         className="statuses"
                         aria-label={`Sous-catégorie ${item.order + 1}`}
