@@ -4,6 +4,7 @@ interface StatusChipProps {
   selected: boolean;
   onClick: () => void;
   ariaLabel?: string;
+  hideLabel?: boolean;
 }
 
 export function StatusChip({
@@ -12,6 +13,7 @@ export function StatusChip({
   selected,
   onClick,
   ariaLabel,
+  hideLabel = false,
 }: StatusChipProps) {
   return (
     <button
@@ -25,7 +27,7 @@ export function StatusChip({
       <span className="status-chip__mark" aria-hidden="true">
         {selected ? "✓" : ""}
       </span>
-      <span className="status-chip__label">{label}</span>
+      {!hideLabel && <span className="status-chip__label">{label}</span>}
     </button>
   );
 }

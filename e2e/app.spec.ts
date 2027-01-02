@@ -26,7 +26,9 @@ test("reste utilisable à une largeur Pixel étroite", async ({ page }) => {
 
   await expect(page.getByRole("navigation")).toBeVisible();
   await expect(page.locator("body")).toHaveCSS("min-width", "320px");
-  await expect(page.locator(".status-chip__label").filter({ hasText: "Rien fait" }).first()).toBeVisible();
+  await expect(page.locator(".status-chip__label")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Séance : Rien fait/ }).first())
+    .toBeVisible();
   const targets = await page.locator("button").evaluateAll((buttons) =>
     buttons
       .map((button) => {
@@ -194,7 +196,7 @@ test("configure un tracker sélectionné et ses sous-catégories", async ({ page
   await expect(page.getByLabel("Nom du tracker")).toHaveValue("Course");
   await expect(page.getByText("Sous-catégories", { exact: true }))
     .toBeVisible();
-  await expect(page.getByRole("button", { name: "Supprimer Séance" }))
+  await expect(page.getByRole("button", { name: "Supprimer", exact: true }).first())
     .toBeVisible();
 });
 
@@ -215,4 +217,15 @@ test("configuration permet d’ajouter un tracker puis une sous-catégorie", asy
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
 
   await expect(page.getByLabel("Nom de Pages")).toHaveValue("Pages");
+});
+
+test("le retour navigateur quitte le détail du tracker", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Réglages", exact: true }).first().click();
+  await page.getByRole("button", { name: "Course", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Course", exact: true })).toBeVisible();
+
+  await page.goBack();
+
+  await expect(page.getByRole("button", { name: "Nouveau tracker" })).toBeVisible();
 });

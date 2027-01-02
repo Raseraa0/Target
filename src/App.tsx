@@ -59,6 +59,8 @@ function nouvelId() {
 
 export function App() {
   const [onglet, setOnglet] = useState<Onglet>("aujourd-hui");
+  const [trackerDetailId, setTrackerDetailId] = useState<string | null>(null);
+  const [elementDeplaceId, setElementDeplaceId] = useState("");
   const [trackers, setTrackers] = useState<Tracker[]>([]);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [statuses, setStatuses] = useState<Status[]>([]);
@@ -90,6 +92,63 @@ export function App() {
   const [dateCalendrier, setDateCalendrier] = useState(
     texteVersDate(dateLocale()),
   );
+
+  function naviguerVersOnglet(nouvelOnglet: Onglet) {
+    if (onglet === nouvelOnglet && !trackerDetailId) return;
+    setOnglet(nouvelOnglet);
+    setTrackerDetailId(null);
+    if (nouvelOnglet === "configuration") setVueConfiguration("suivi");
+    window.history.pushState(
+      {
+        onglet: nouvelOnglet,
+        trackerDetailId: null,
+        vueConfiguration: nouvelOnglet === "configuration" ? "suivi" : undefined,
+      },
+      "",
+      `#${nouvelOnglet}`,
+    );
+  }
+
+  function ouvrirDetailTracker(trackerId: string) {
+    setOnglet("configuration");
+    setTrackerDetailId(trackerId);
+    setTrackerSelectionne(trackerId);
+    setSousCategorieSelectionnee(
+      subcategories.find((item) => item.trackerId === trackerId)?.id ?? "",
+    );
+    window.history.pushState(
+      { onglet: "configuration", trackerDetailId: trackerId },
+      "",
+      `#configuration-${trackerId}`,
+    );
+  }
+
+  function revenirALaListeTrackers() {
+    window.history.back();
+  }
+
+  useEffect(() => {
+    const lireEtatHistorique = (event: PopStateEvent) => {
+      const etat = event.state as
+        | {
+            onglet?: Onglet;
+            trackerDetailId?: string | null;
+            vueConfiguration?: VueConfiguration;
+          }
+        | null;
+      setOnglet(etat?.onglet ?? "aujourd-hui");
+      setTrackerDetailId(etat?.trackerDetailId ?? null);
+      setVueConfiguration(etat?.vueConfiguration ?? "suivi");
+    };
+    window.history.replaceState(
+      { onglet, trackerDetailId, vueConfiguration },
+      "",
+      window.location.href,
+    );
+    window.addEventListener("popstate", lireEtatHistorique);
+    return () => window.removeEventListener("popstate", lireEtatHistorique);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function chargerDonnees(reessayer = false) {
     if (reessayer) setChargementInitial(true);
@@ -367,6 +426,92 @@ export function App() {
     await chargerDonnees();
   }
 
+  async function reordonnerTrackers(
+    sourceId: string,
+    cibleId: string | "up" | "down",
+  ) {
+    const elements = trackersActifs.slice();
+    const sourceIndex = elements.findIndex((item) => item.id === sourceId);
+    if (sourceIndex < 0) return;
+    const cibleIndex =
+      cibleId === "up"
+        ? sourceIndex - 1
+        : cibleId === "down"
+          ? sourceIndex + 1
+          : elements.findIndex((item) => item.id === cibleId);
+    if (cibleIndex < 0 || cibleIndex >= elements.length) return;
+    [elements[sourceIndex], elements[cibleIndex]] = [
+      elements[cibleIndex],
+      elements[sourceIndex],
+    ];
+    await Promise.all(
+      elements.map((tracker, index) =>
+        trackerRepository.save({ ...tracker, order: index }),
+      ),
+    );
+    await chargerDonnees();
+  }
+
+  async function reordonnerSousCategories(
+    sourceId: string,
+    cibleId: string | "up" | "down",
+  ) {
+    const trackerId = trackers.find(
+      (item) => item.id === trackerDetailId,
+    )?.id;
+    const elements = subcategories
+      .filter((item) => item.trackerId === trackerId)
+      .sort((a, b) => a.order - b.order);
+    const sourceIndex = elements.findIndex((item) => item.id === sourceId);
+    if (sourceIndex < 0) return;
+    const cibleIndex =
+      cibleId === "up"
+        ? sourceIndex - 1
+        : cibleId === "down"
+          ? sourceIndex + 1
+          : elements.findIndex((item) => item.id === cibleId);
+    if (cibleIndex < 0 || cibleIndex >= elements.length) return;
+    [elements[sourceIndex], elements[cibleIndex]] = [
+      elements[cibleIndex],
+      elements[sourceIndex],
+    ];
+    await Promise.all(
+      elements.map((item, index) =>
+        subcategoryRepository.save({ ...item, order: index }),
+      ),
+    );
+    await chargerDonnees();
+  }
+
+  async function reordonnerStatuts(
+    subcategoryId: string,
+    sourceId: string,
+    cibleId: string | "up" | "down",
+  ) {
+    const elements = statuses
+      .filter((item) => item.subcategoryId === subcategoryId)
+      .sort((a, b) => a.order - b.order);
+    const sourceIndex = elements.findIndex((item) => item.id === sourceId);
+    if (sourceIndex < 0) return;
+    const cibleIndex =
+      cibleId === "up"
+        ? sourceIndex - 1
+        : cibleId === "down"
+          ? sourceIndex + 1
+          : elements.findIndex((item) => item.id === cibleId);
+    if (cibleIndex < 0 || cibleIndex >= elements.length) return;
+    [elements[sourceIndex], elements[cibleIndex]] = [
+      elements[cibleIndex],
+      elements[sourceIndex],
+    ];
+    await Promise.all(
+      elements.map((item, index) =>
+        statusRepository.save({ ...item, order: index }),
+      ),
+    );
+    await chargerDonnees();
+  }
+
   async function supprimerStatut(statut: Status) {
     const confirmation = window.confirm(
       `Supprimer le statut « ${statut.label} » ?`,
@@ -452,7 +597,7 @@ export function App() {
             key={cle}
             type="button"
             className={onglet === cle ? "active" : ""}
-            onClick={() => setOnglet(cle as Onglet)}
+            onClick={() => naviguerVersOnglet(cle as Onglet)}
             aria-current={onglet === cle ? "page" : undefined}
           >
             <Icon name={icone as "today" | "calendar" | "chart" | "settings"} />
@@ -484,7 +629,7 @@ export function App() {
             <div className="data-state">
               <strong>Aucun tracker actif</strong>
               <span>Créez un tracker pour commencer votre suivi quotidien.</span>
-              <button type="button" onClick={() => setOnglet("configuration")}>
+              <button type="button" onClick={() => naviguerVersOnglet("configuration")}>
                 Configurer un tracker
               </button>
             </div>
@@ -645,6 +790,7 @@ export function App() {
                               key={statut.id}
                               label={statut.label}
                               color={statut.color}
+                              hideLabel
                               selected={
                                 gommettesDuJour.get(item.id) === statut.id
                               }
@@ -797,7 +943,7 @@ export function App() {
                   }`}
                   onClick={() => {
                     setDate(cle);
-                    setOnglet("aujourd-hui");
+                    naviguerVersOnglet("aujourd-hui");
                   }}
                 >
                   <strong>{jour.getDate()}</strong>
@@ -936,7 +1082,7 @@ export function App() {
             <div className="data-state" role="status">
               <strong>Aucun statut enregistré</strong>
               <span>Renseignez une journée pour commencer la synthèse.</span>
-              <button type="button" onClick={() => setOnglet("aujourd-hui")}>
+              <button type="button" onClick={() => naviguerVersOnglet("aujourd-hui")}>
                 Aller à Aujourd'hui
               </button>
             </div>
@@ -945,6 +1091,459 @@ export function App() {
       )}
 
       {onglet === "configuration" && (
+        <section>
+          <div className="configuration-header">
+            <div>
+              <p className="eyebrow">
+                {vueConfiguration === "reglages"
+                  ? "Préférences"
+                  : trackerDetailId
+                    ? "Détail du tracker"
+                    : "Configuration"}
+              </p>
+              <h2>
+                {vueConfiguration === "reglages"
+                  ? "Réglages"
+                  : trackerDetailId
+                    ? trackers.find((item) => item.id === trackerDetailId)?.name
+                    : "Mes trackers"}
+              </h2>
+            </div>
+            {vueConfiguration === "suivi" && trackerDetailId ? (
+              <div className="configuration-actions">
+                <button type="button" onClick={revenirALaListeTrackers}>
+                  Retour
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVueConfiguration("reglages")}
+                >
+                  Réglages
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  setVueConfiguration((courante) =>
+                    courante === "suivi" ? "reglages" : "suivi",
+                  )
+                }
+              >
+                {vueConfiguration === "suivi" ? "Réglages" : "Configuration"}
+              </button>
+            )}
+          </div>
+
+          {vueConfiguration === "suivi" && !trackerDetailId && (
+            <>
+              <div className="configuration-toolbar">
+                <button
+                  type="button"
+                  className="primary-action"
+                  onClick={() => setAfficherFormTracker((courant) => !courant)}
+                >
+                  {afficherFormTracker ? "Fermer" : "Nouveau tracker"}
+                </button>
+              </div>
+
+              {afficherFormTracker && (
+                <div className="settings-group new-tracker-form">
+                  <h3>Nouveau tracker</h3>
+                  <div className="form-row">
+                    <input
+                      aria-label="Nom du nouveau tracker"
+                      value={nomTracker}
+                      onChange={(event) => setNomTracker(event.target.value)}
+                      placeholder="Nom"
+                    />
+                    <input
+                      aria-label="Couleur du tracker"
+                      type="color"
+                      value={couleurTracker}
+                      onChange={(event) => setCouleurTracker(event.target.value)}
+                    />
+                    <button type="button" onClick={() => void ajouterTracker()}>
+                      Créer
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="tracker-list" aria-label="Trackers configurables">
+                {trackersActifs.map((tracker) => (
+                  <div
+                    key={tracker.id}
+                    className="tracker-list-item"
+                    style={{ "--tracker-color": tracker.color } as React.CSSProperties}
+                    draggable
+                    onDragStart={() => setElementDeplaceId(tracker.id)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => {
+                      if (elementDeplaceId && elementDeplaceId !== tracker.id) {
+                        void reordonnerTrackers(elementDeplaceId, tracker.id);
+                      }
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="tracker-list-main"
+                      onClick={() => ouvrirDetailTracker(tracker.id)}
+                    >
+                      {tracker.name}
+                    </button>
+                    <div className="reorder-actions">
+                      <button
+                        type="button"
+                        aria-label={`Monter ${tracker.name}`}
+                        onClick={() => void reordonnerTrackers(tracker.id, "up")}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Descendre ${tracker.name}`}
+                        onClick={() => void reordonnerTrackers(tracker.id, "down")}
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {vueConfiguration === "suivi" &&
+            trackerDetailId &&
+            (() => {
+              const trackerActuel = trackers.find(
+                (item) => item.id === trackerDetailId,
+              );
+              if (trackerActuel === undefined) return null;
+              const sousCategoriesActuelles = subcategories
+                .filter((item) => item.trackerId === trackerActuel.id)
+                .sort((a, b) => a.order - b.order);
+              const sousCategorieActuelle =
+                sousCategoriesActuelles.find(
+                  (item) => item.id === sousCategorieSelectionnee,
+                ) ?? sousCategoriesActuelles[0];
+              const statutsActuels = statuses
+                .filter(
+                  (statut) =>
+                    statut.subcategoryId === sousCategorieActuelle?.id,
+                )
+                .sort((a, b) => a.order - b.order);
+
+              return (
+                <div
+                  className="tracker-detail"
+                  style={
+                    {
+                      "--tracker-color": trackerActuel.color,
+                    } as React.CSSProperties
+                  }
+                >
+                  <div className="tracker-detail-heading">
+                    <input
+                      aria-label="Nom du tracker"
+                      value={trackerActuel.name}
+                      onChange={(event) =>
+                        void modifierTrackerDetails(trackerActuel, {
+                          name: event.target.value,
+                        })
+                      }
+                    />
+                    <input
+                      aria-label="Couleur du tracker"
+                      type="color"
+                      value={trackerActuel.color}
+                      onChange={(event) =>
+                        void modifierTrackerDetails(trackerActuel, {
+                          color: event.target.value,
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="danger-action"
+                      onClick={() => void supprimerTracker(trackerActuel)}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
+
+                  <section className="configuration-block">
+                    <div className="editor-section-heading">
+                      <h3>Sous-catégories</h3>
+                      <span>{sousCategoriesActuelles.length}</span>
+                    </div>
+                    <div className="form-row">
+                      <input
+                        aria-label="Nom de la sous-catégorie"
+                        value={nomSousCategorie}
+                        onChange={(event) =>
+                          setNomSousCategorie(event.target.value)
+                        }
+                        placeholder="Nouvelle sous-catégorie"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void ajouterSousCategorie()}
+                      >
+                        Ajouter
+                      </button>
+                    </div>
+                    <div className="configuration-list">
+                      {sousCategoriesActuelles.map((item) => (
+                        <div
+                          key={item.id}
+                          className={`configuration-list-item ${
+                            sousCategorieActuelle?.id === item.id
+                              ? "selected"
+                              : ""
+                          }`}
+                          draggable
+                          onDragStart={() => setElementDeplaceId(item.id)}
+                          onDragOver={(event) => event.preventDefault()}
+                          onDrop={() => {
+                            if (
+                              elementDeplaceId &&
+                              elementDeplaceId !== item.id
+                            ) {
+                              void reordonnerSousCategories(
+                                elementDeplaceId,
+                                item.id,
+                              );
+                            }
+                          }}
+                        >
+                          <input
+                            aria-label={`Nom de ${item.name}`}
+                            value={item.name}
+                            onChange={(event) =>
+                              void modifierSousCategorieDetails(item, {
+                                name: event.target.value,
+                              })
+                            }
+                            onClick={() => setSousCategorieSelectionnee(item.id)}
+                          />
+                          <div className="reorder-actions">
+                            <button
+                              type="button"
+                              aria-label={`Monter ${item.name}`}
+                              onClick={() =>
+                                void reordonnerSousCategories(item.id, "up")
+                              }
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Descendre ${item.name}`}
+                              onClick={() =>
+                                void reordonnerSousCategories(item.id, "down")
+                              }
+                            >
+                              ↓
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            className="danger-action"
+                            onClick={() => void supprimerSousCategorie(item)}
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  {sousCategorieActuelle && (
+                    <section className="configuration-block">
+                      <div className="editor-section-heading">
+                        <h3>Statuts de {sousCategorieActuelle.name}</h3>
+                        <span>{statutsActuels.length}</span>
+                      </div>
+                      <div className="form-row">
+                        <input
+                          aria-label="Libellé du nouveau statut"
+                          value={nomStatut}
+                          onChange={(event) => setNomStatut(event.target.value)}
+                          placeholder="Nouveau statut"
+                        />
+                        <input
+                          aria-label="Couleur du nouveau statut"
+                          type="color"
+                          value={couleurStatut}
+                          onChange={(event) =>
+                            setCouleurStatut(event.target.value)
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void ajouterStatut(sousCategorieActuelle.id)
+                          }
+                        >
+                          Ajouter
+                        </button>
+                      </div>
+                      <div className="configuration-list">
+                        {statutsActuels.map((statut) => (
+                          <div
+                            key={statut.id}
+                            className="configuration-list-item"
+                            draggable
+                            onDragStart={() => setElementDeplaceId(statut.id)}
+                            onDragOver={(event) => event.preventDefault()}
+                            onDrop={() => {
+                              if (
+                                elementDeplaceId &&
+                                elementDeplaceId !== statut.id
+                              ) {
+                                void reordonnerStatuts(
+                                  sousCategorieActuelle.id,
+                                  elementDeplaceId,
+                                  statut.id,
+                                );
+                              }
+                            }}
+                          >
+                            <input
+                              aria-label={`Libellé du statut ${statut.label}`}
+                              value={statut.label}
+                              onChange={(event) =>
+                                void modifierStatut(statut, {
+                                  label: event.target.value,
+                                })
+                              }
+                            />
+                            <input
+                              aria-label={`Couleur du statut ${statut.label}`}
+                              type="color"
+                              value={statut.color}
+                              onChange={(event) =>
+                                void modifierStatut(statut, {
+                                  color: event.target.value,
+                                })
+                              }
+                            />
+                            <div className="reorder-actions">
+                              <button
+                                type="button"
+                                aria-label={`Monter ${statut.label}`}
+                                onClick={() =>
+                                  void reordonnerStatuts(
+                                    sousCategorieActuelle.id,
+                                    statut.id,
+                                    "up",
+                                  )
+                                }
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Descendre ${statut.label}`}
+                                onClick={() =>
+                                  void reordonnerStatuts(
+                                    sousCategorieActuelle.id,
+                                    statut.id,
+                                    "down",
+                                  )
+                                }
+                              >
+                                ↓
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              className="danger-action"
+                              onClick={() => void supprimerStatut(statut)}
+                            >
+                              Supprimer
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              );
+            })()}
+
+          {vueConfiguration === "reglages" && (
+            <>
+              {messageSucces && (
+                <div className="settings-feedback" role="status">
+                  {messageSucces}
+                </div>
+              )}
+              <div className="settings-group">
+                <h3>Apparence</h3>
+                <div className="setting-row">
+                  <div>
+                    <strong>Mode sombre</strong>
+                    <span>Contraste élevé pour les environnements peu éclairés.</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={modeSombre ? "toggle active" : "toggle"}
+                    role="switch"
+                    aria-checked={modeSombre}
+                    aria-label="Mode sombre"
+                    onClick={() => setModeSombre((courant) => !courant)}
+                  >
+                    <span />
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-group">
+                <h3>Rappels</h3>
+                <div className="form-row">
+                  <input
+                    aria-label="Heure du rappel"
+                    type="time"
+                    value={heureRappel}
+                    onChange={(event) => setHeureRappel(event.target.value)}
+                  />
+                  <button type="button" onClick={() => void activerRappel()}>
+                    Enregistrer
+                  </button>
+                </div>
+                <p className="hint">
+                  Heure actuelle : {formaterHeure(heureRappel)}
+                </p>
+              </div>
+
+              <div className="settings-group">
+                <h3>Données locales</h3>
+                <div className="form-row">
+                  <button type="button" onClick={() => void exporter()}>
+                    Exporter JSON
+                  </button>
+                  <label className="file-button">
+                    Importer JSON
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={(event) => {
+                        const fichier = event.target.files?.[0];
+                        if (fichier) void importer(fichier);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {onglet === "configuration" && trackerDetailId === "__legacy-never" && (
         <section>
           <div className="configuration-header">
             <div>
@@ -1042,15 +1641,16 @@ export function App() {
                     (tracker) => tracker.id === trackerSelectionne,
                   );
                   if (!trackerActuel) return null;
+                  const trackerCourant = trackerActuel!;
                   const sousCategoriesActuelles = subcategories
-                    .filter((item) => item.trackerId === trackerActuel.id)
+                    .filter((item) => item.trackerId === trackerCourant.id)
                     .sort((a, b) => a.order - b.order);
                   return (
                     <div
                       className="tracker-editor"
                       style={
                         {
-                          "--tracker-color": trackerActuel.color,
+                          "--tracker-color": trackerCourant.color,
                         } as React.CSSProperties
                       }
                     >
@@ -1058,9 +1658,9 @@ export function App() {
                         <div className="tracker-editor-name">
                           <input
                             aria-label="Nom du tracker"
-                            value={trackerActuel.name}
+                            value={trackerCourant.name}
                             onChange={(event) =>
-                              void modifierTrackerDetails(trackerActuel, {
+                              void modifierTrackerDetails(trackerCourant, {
                                 name: event.target.value,
                               })
                             }
@@ -1068,9 +1668,9 @@ export function App() {
                           <input
                             aria-label="Couleur du tracker"
                             type="color"
-                            value={trackerActuel.color}
+                            value={trackerCourant.color}
                             onChange={(event) =>
-                              void modifierTrackerDetails(trackerActuel, {
+                              void modifierTrackerDetails(trackerCourant, {
                                 color: event.target.value,
                               })
                             }
@@ -1079,7 +1679,7 @@ export function App() {
                         <button
                           type="button"
                           className="danger-action"
-                          onClick={() => void supprimerTracker(trackerActuel)}
+                          onClick={() => void supprimerTracker(trackerCourant)}
                         >
                           Supprimer
                         </button>
