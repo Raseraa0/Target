@@ -1,6 +1,6 @@
 :root {
-  color: #20251f;
-  background: #f3f4ef;
+  color: #17202b;
+  background: #edf3f7;
   font-family:
     system-ui,
     -apple-system,
@@ -9,16 +9,16 @@
     sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --canvas: #f3f4ef;
-  --surface: #fbfcf8;
+  --canvas: #edf3f7;
+  --surface: #f8fbfd;
   --surface-strong: #ffffff;
-  --surface-muted: #e9ede6;
-  --border: #d8ded5;
-  --ink: #20251f;
-  --muted: #697067;
-  --accent: #2f6b55;
-  --accent-soft: #dcebe3;
-  --focus: #315c83;
+  --surface-muted: #dce8ef;
+  --border: #c9d8e1;
+  --ink: #17202b;
+  --muted: #5f6f7d;
+  --accent: #2f63d8;
+  --accent-soft: #dbe6ff;
+  --focus: #1f5bff;
 }
 
 * {
@@ -179,6 +179,8 @@ h2 {
   gap: 0.65rem;
   margin-bottom: 0.85rem;
   font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .tracker-dot {
@@ -188,10 +190,6 @@ h2 {
 }
 
 .subcategory {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) 2fr;
-  gap: 1rem;
-  align-items: center;
   padding: 0.55rem 0;
 }
 
@@ -378,7 +376,7 @@ h2 {
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.65rem;
 }
 

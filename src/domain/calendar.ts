@@ -35,3 +35,30 @@ export function construireJoursDuMois(annee: number, mois: number): Date[] {
     ajouterJours(premierJourVisible, index),
   );
 }
+
+export function couleurMoyenne(couleurs: readonly string[]): string | undefined {
+  if (couleurs.length === 0) return undefined;
+
+  const composantes = couleurs.map((couleur) => {
+    const valeur = couleur.replace("#", "");
+    return {
+      rouge: Number.parseInt(valeur.slice(0, 2), 16),
+      vert: Number.parseInt(valeur.slice(2, 4), 16),
+      bleu: Number.parseInt(valeur.slice(4, 6), 16),
+    };
+  });
+  const nombre = composantes.length;
+  const rouge = Math.round(
+    composantes.reduce((total, couleur) => total + couleur.rouge, 0) / nombre,
+  );
+  const vert = Math.round(
+    composantes.reduce((total, couleur) => total + couleur.vert, 0) / nombre,
+  );
+  const bleu = Math.round(
+    composantes.reduce((total, couleur) => total + couleur.bleu, 0) / nombre,
+  );
+
+  return `#${[rouge, vert, bleu]
+    .map((composante) => composante.toString(16).padStart(2, "0"))
+    .join("")}`;
+}

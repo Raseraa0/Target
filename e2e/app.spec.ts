@@ -10,6 +10,16 @@ test("affiche les trackers exemples au premier lancement", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Muscu" })).toBeVisible();
 });
 
+test("affiche les trackers sans leurs noms de sous-catégorie", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Course", exact: true }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Bien", exact: true }).first())
+    .toBeVisible();
+  await expect(page.getByText("Séance", { exact: true })).toHaveCount(0);
+});
+
 test("reste utilisable à une largeur Pixel étroite", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/");
@@ -42,8 +52,15 @@ test("change de mois et affiche une semaine avec des pastilles", async ({ page }
   await page.getByRole("button", { name: "Semaine", exact: true }).click();
   await expect(page.locator(".calendar-week")).toBeVisible();
   await expect(page.locator(".calendar-week .day")).toHaveCount(7);
-  await expect(page.locator(".calendar-week .day-dots span").first())
-    .toBeVisible();
+  await expect(page.locator(".calendar-week .day-dots span")).toHaveCount(1);
   await expect(page.locator(".calendar-week .day").filter({ hasText: "Bien" }))
     .toHaveCount(0);
+});
+
+test("la synthèse ne présente que les jours complets et incomplets saisis", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Synthèse" }).click();
+
+  await expect(page.locator(".summary article")).toHaveCount(2);
+  await expect(page.getByText(/sans saisie/i)).toHaveCount(0);
 });

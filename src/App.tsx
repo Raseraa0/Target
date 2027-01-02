@@ -12,6 +12,7 @@ import {
   ajouterJours,
   construireDatesDeSemaine,
   construireJoursDuMois,
+  couleurMoyenne,
   dateVersTexte,
   texteVersDate,
 } from "./domain/calendar";
@@ -129,32 +130,32 @@ export function App() {
     () => new Map(statuses.map((statut) => [statut.id, statut])),
     [statuses],
   );
-  const sousCategorieParId = useMemo(
-    () => new Map(subcategories.map((item) => [item.id, item])),
-    [subcategories],
-  );
-
   function resumeJour(cle: string) {
     const gommettes = new Map(
       entries
         .filter((item) => item.date === cle)
         .map((item) => [item.subcategoryId, item.statusId]),
     );
-    const points = Array.from(gommettes.entries()).flatMap(
-      ([subcategoryId, statusId]) => {
-        const statut = statutParId.get(statusId);
-        const sousCategorie = sousCategorieParId.get(subcategoryId);
-        if (!statut || !sousCategorie) return [];
-        return [
-          {
-            subcategoryId,
-            statusId,
-            label: `${sousCategorie.name} : ${statut.label}`,
-            color: statut.color,
-          },
-        ];
-      },
-    );
+    const points = trackersActifs.flatMap((tracker) => {
+      const couleursDesSousCategories = subcategories
+        .filter(
+          (item) => item.trackerId === tracker.id && item.active,
+        )
+        .flatMap((item) => {
+          const statut = statutParId.get(gommettes.get(item.id) ?? "");
+          return statut ? [statut.color] : [];
+        });
+      const couleur = couleurMoyenne(couleursDesSousCategories);
+      if (!couleur) return [];
+      return [
+        {
+          subcategoryId: tracker.id,
+          statusId: tracker.id,
+          label: `${tracker.name} : moyenne`,
+          color: couleur,
+        },
+      ];
+    });
     const etat = calculerEtatJour(
       sousCategoriesActives.map((item) => item.id),
       gommettes,
@@ -394,8 +395,10 @@ export function App() {
                 )
                 .map((item) => (
                   <div className="subcategory" key={item.id}>
-                    <span>{item.name}</span>
-                    <div className="statuses" aria-label={item.name}>
+                    <div
+                      className="statuses"
+                      aria-label={`Sous-catégorie ${item.order + 1}`}
+                    >
                       {statuses
                         .filter((statut) => statut.subcategoryId === item.id)
                         .map((statut) => (
@@ -586,9 +589,14 @@ export function App() {
           <p className="eyebrow">Vue d'ensemble</p>
           <h2>Synthèse du mois</h2>
           <div className="summary">
-            {(["complet", "incomplet", "sans-saisie"] as const).map((etat) => {
+            {(["complet", "incomplet"] as const).map((etat) => {
               const nombre = Array.from(
-                { length: nombreJoursMoisCourant() },
+                {
+                  length: Math.min(
+                    nombreJoursMoisCourant(),
+                    new Date().getDate(),
+                  ),
+                },
                 (_, index) => index + 1,
               )
                 .filter((jour) => {
@@ -599,6 +607,7 @@ export function App() {
                       .filter((item) => item.date === dateLocale(dateCourante))
                       .map((item) => [item.subcategoryId, item.statusId]),
                   );
+                  if (gommettes.size === 0) return false;
                   return calculerEtatJour(
                     sousCategoriesActives.map((item) => item.id),
                     gommettes,
@@ -610,9 +619,7 @@ export function App() {
                   <span>
                     {etat === "complet"
                       ? "jours complets"
-                      : etat === "incomplet"
-                        ? "jours incomplets"
-                        : "jours sans saisie"}
+                      : "jours incomplets"}
                   </span>
                 </article>
               );
