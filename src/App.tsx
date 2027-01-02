@@ -500,12 +500,19 @@ export function App() {
                                 "--status-color": statut.color,
                               } as React.CSSProperties}
                               aria-label={`${item.name} : ${statut.label}`}
+                              aria-pressed={
+                                gommettesDuJour.get(item.id) === statut.id
+                              }
                               title={statut.label}
                               onClick={() =>
                                 void choisirStatut(item.id, statut.id)
                               }
                             >
-                              <span />
+                              <span>
+                                {gommettesDuJour.get(item.id) === statut.id && (
+                                  <Icon name="check" size={15} />
+                                )}
+                              </span>
                             </button>
                           ))}
                       </div>
