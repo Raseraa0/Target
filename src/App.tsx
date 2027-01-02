@@ -9,6 +9,7 @@ import {
 import { initialiserExemples } from "./features/configuration/seed";
 import { calculerEtatJour } from "./domain/day-state";
 import { Icon } from "./components/Icon";
+import { StatusChip } from "./components/StatusChip";
 import {
   ajouterJours,
   construireDatesDeSemaine,
@@ -62,6 +63,8 @@ export function App() {
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [entries, setEntries] = useState<DailyEntry[]>([]);
+  const [chargementInitial, setChargementInitial] = useState(true);
+  const [erreurChargement, setErreurChargement] = useState("");
   const [date, setDate] = useState(dateLocale());
   const [commentaire, setCommentaire] = useState("");
   const [trackerSelectionne, setTrackerSelectionne] = useState<string>("");
@@ -76,6 +79,7 @@ export function App() {
   const [heureRappel, setHeureRappel] = useState(
     localStorage.getItem("heure-rappel") ?? "20:00",
   );
+  const [messageSucces, setMessageSucces] = useState("");
   const [rappelVisible, setRappelVisible] = useState(false);
   const [vueConfiguration, setVueConfiguration] =
     useState<VueConfiguration>("suivi");
@@ -87,22 +91,34 @@ export function App() {
     texteVersDate(dateLocale()),
   );
 
-  async function chargerDonnees() {
-    await initialiserExemples();
-    const [t, s, st, e] = await Promise.all([
-      trackerRepository.getAll(),
-      subcategoryRepository.getAll(),
-      statusRepository.getAll(),
-      dailyRepository.getAllEntries(),
-    ]);
-    setTrackers(t);
-    setSubcategories(s);
-    setStatuses(st);
-    setEntries(e);
-    setTrackerSelectionne((courant) => courant || t[0]?.id || "");
-    setSousCategorieSelectionnee((courant) =>
-      courant || s.find((item) => item.trackerId === t[0]?.id)?.id || "",
-    );
+  async function chargerDonnees(reessayer = false) {
+    if (reessayer) setChargementInitial(true);
+    setErreurChargement("");
+    try {
+      await initialiserExemples();
+      const [t, s, st, e] = await Promise.all([
+        trackerRepository.getAll(),
+        subcategoryRepository.getAll(),
+        statusRepository.getAll(),
+        dailyRepository.getAllEntries(),
+      ]);
+      setTrackers(t);
+      setSubcategories(s);
+      setStatuses(st);
+      setEntries(e);
+      setTrackerSelectionne((courant) => courant || t[0]?.id || "");
+      setSousCategorieSelectionnee((courant) =>
+        courant || s.find((item) => item.trackerId === t[0]?.id)?.id || "",
+      );
+    } catch (error) {
+      console.error("Chargement des données locales impossible", error);
+      if (error instanceof Error) {
+        console.error(error.name, error.message, error.stack);
+      }
+      setErreurChargement("Impossible de charger vos données locales.");
+    } finally {
+      setChargementInitial(false);
+    }
   }
 
   useEffect(() => {
@@ -295,6 +311,7 @@ export function App() {
     };
     await subcategoryRepository.save(sousCategorie);
     setNomSousCategorie("");
+    setSousCategorieSelectionnee(sousCategorie.id);
     await chargerDonnees();
   }
 
@@ -385,10 +402,17 @@ export function App() {
     if ("Notification" in window) {
       await Notification.requestPermission();
     }
+    const [heures, minutes] = heureRappel.split(":");
+    setMessageSucces(`Rappel enregistré à ${heures} h ${minutes}`);
+  }
+
+  function formaterHeure(heure: string) {
+    const [heures, minutes] = heure.split(":");
+    return `${heures} h ${minutes}`;
   }
 
   return (
-    <main className="app">
+    <main className="app" data-direction="signaux">
       <header className="app-header">
         <div className="app-title-row">
           <h1>Suivi quotidien</h1>
@@ -439,6 +463,35 @@ export function App() {
 
       {onglet === "aujourd-hui" && (
         <section>
+          {chargementInitial && (
+            <div className="data-state" role="status" aria-live="polite">
+              <span className="loading-pulse" aria-hidden="true" />
+              Chargement des données locales…
+            </div>
+          )}
+
+          {!chargementInitial && erreurChargement && (
+            <div className="data-state data-state--error" role="alert">
+              <strong>{erreurChargement}</strong>
+              <span>Vos données locales n'ont pas été remplacées.</span>
+              <button type="button" onClick={() => void chargerDonnees(true)}>
+                Réessayer
+              </button>
+            </div>
+          )}
+
+          {!chargementInitial && !erreurChargement && trackersActifs.length === 0 && (
+            <div className="data-state">
+              <strong>Aucun tracker actif</strong>
+              <span>Créez un tracker pour commencer votre suivi quotidien.</span>
+              <button type="button" onClick={() => setOnglet("configuration")}>
+                Configurer un tracker
+              </button>
+            </div>
+          )}
+
+          {!chargementInitial && !erreurChargement && trackersActifs.length > 0 && (
+            <>
           <div className="section-heading">
             <div>
               <h2 className="date-title">
@@ -588,32 +641,18 @@ export function App() {
                         {statuses
                           .filter((statut) => statut.subcategoryId === item.id)
                           .map((statut) => (
-                            <button
+                            <StatusChip
                               key={statut.id}
-                              type="button"
-                              className={
-                                gommettesDuJour.get(item.id) === statut.id
-                                  ? "status selected"
-                                  : "status"
-                              }
-                              style={{
-                                "--status-color": statut.color,
-                              } as React.CSSProperties}
-                              aria-label={`${item.name} : ${statut.label}`}
-                              aria-pressed={
+                              label={statut.label}
+                              color={statut.color}
+                              selected={
                                 gommettesDuJour.get(item.id) === statut.id
                               }
-                              title={statut.label}
+                              ariaLabel={`${item.name} : ${statut.label}`}
                               onClick={() =>
                                 void choisirStatut(item.id, statut.id)
                               }
-                            >
-                              <span>
-                                {gommettesDuJour.get(item.id) === statut.id && (
-                                  <Icon name="check" size={15} />
-                                )}
-                              </span>
-                            </button>
+                            />
                           ))}
                       </div>
                     </div>
@@ -634,6 +673,8 @@ export function App() {
             />
             <small>{commentaire.length}/4000</small>
           </label>
+            </>
+          )}
         </section>
       )}
 
@@ -773,6 +814,21 @@ export function App() {
             })}
           </div>
 
+          <div className="calendar-legend" aria-label="Légende des états">
+            <span>
+              <i className="calendar-legend__mark complet" aria-hidden="true" />
+              Jour complet
+            </span>
+            <span>
+              <i className="calendar-legend__mark incomplet" aria-hidden="true" />
+              À compléter
+            </span>
+            <span>
+              <i className="calendar-legend__mark sans-saisie" aria-hidden="true" />
+              Aucune saisie
+            </span>
+          </div>
+
           <div className="calendar-help">
             <span>Les couleurs indiquent les statuts enregistrés.</span>
             <span>Ouvre un jour pour voir les libellés.</span>
@@ -784,6 +840,13 @@ export function App() {
         <section>
           <p className="eyebrow">Vue d'ensemble</p>
           <h2>Synthèse du mois</h2>
+          <p className="period-label">
+            Période analysée :{" "}
+            {new Intl.DateTimeFormat("fr-FR", {
+              month: "long",
+              year: "numeric",
+            }).format(new Date())}
+          </p>
           <div className="summary">
             {(["complet", "incomplet"] as const).map((etat) => {
               const nombre = Array.from(
@@ -823,7 +886,7 @@ export function App() {
           </div>
 
           <h3>Vue par tracker</h3>
-          <label>
+          <label className="tracker-select">
             Tracker
             <select
               value={trackerSelectionne}
@@ -867,6 +930,15 @@ export function App() {
                       })}
                   </article>
                 ))}
+            </div>
+          )}
+          {entries.length === 0 && (
+            <div className="data-state" role="status">
+              <strong>Aucun statut enregistré</strong>
+              <span>Renseignez une journée pour commencer la synthèse.</span>
+              <button type="button" onClick={() => setOnglet("aujourd-hui")}>
+                Aller à Aujourd'hui
+              </button>
             </div>
           )}
         </section>
@@ -1185,6 +1257,11 @@ export function App() {
             </>
           ) : (
             <>
+              {messageSucces && (
+                <div className="settings-feedback" role="status">
+                  {messageSucces}
+                </div>
+              )}
               <div className="settings-group">
                 <h3>Apparence</h3>
                 <div className="setting-row">
@@ -1218,6 +1295,9 @@ export function App() {
                     Enregistrer
                   </button>
                 </div>
+                <p className="hint">
+                  Heure actuelle : {formaterHeure(heureRappel)}
+                </p>
                 <p className="hint">
                   Les notifications PWA peuvent être limitées par Chrome/Android.
                   Le rappel visible reste disponible dans l'application.

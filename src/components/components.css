@@ -1,0 +1,205 @@
+.app-button,
+.status-chip {
+  min-height: var(--target-size);
+  font-family: var(--font-family-base);
+  font-weight: var(--font-weight-bold);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+  touch-action: manipulation;
+}
+
+.app-button {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.app-button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.app-button--danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.app-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.app-button:active,
+.status-chip:active {
+  transform: scale(0.97);
+}
+
+.status-chip {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  gap: 0.25rem;
+  padding: 0.45rem 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.status-chip__mark {
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  background: var(--status-color);
+  color: var(--color-on-primary);
+  border: 2px solid var(--color-surface);
+  border-radius: 0.38rem;
+  box-shadow: 0 0 0 1px #17202b42;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.status-chip__label {
+  min-width: 0;
+  font-size: var(--font-size-label);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.status-chip.is-selected {
+  border: 2px solid var(--status-color);
+  background: color-mix(in srgb, var(--status-color) 14%, var(--color-surface));
+}
+
+.status-chip:focus-visible,
+.app-button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.data-state {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  min-height: 12rem;
+  align-content: center;
+  padding: 1.25rem;
+  color: var(--color-text-primary);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.data-state span {
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+}
+
+.data-state button {
+  min-height: var(--target-size);
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.data-state--error {
+  border-color: var(--color-danger);
+}
+
+.data-state--error strong {
+  color: var(--color-danger);
+}
+
+.loading-pulse {
+  width: 2.25rem;
+  height: 0.35rem;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.calendar-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.calendar-panel section,
+.calendar-panel {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.calendar-legend span {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.calendar-legend__mark {
+  width: 1.25rem;
+  height: 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.calendar-legend__mark.complet {
+  background: var(--color-success);
+}
+
+.calendar-legend__mark.incomplet {
+  background: var(--color-attention);
+}
+
+.calendar-legend__mark.sans-saisie {
+  background: var(--color-border);
+}
+
+.period-label {
+  margin: -0.45rem 0 1rem;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+  text-transform: capitalize;
+}
+
+.settings-feedback {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-bold);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-pulse {
+    animation: none;
+  }
+}

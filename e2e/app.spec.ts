@@ -26,13 +26,43 @@ test("reste utilisable à une largeur Pixel étroite", async ({ page }) => {
 
   await expect(page.getByRole("navigation")).toBeVisible();
   await expect(page.locator("body")).toHaveCSS("min-width", "320px");
+  await expect(page.locator(".status-chip__label").filter({ hasText: "Rien fait" }).first()).toBeVisible();
+  const targets = await page.locator("button").evaluateAll((buttons) =>
+    buttons
+      .map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      })
+      .filter((rect) => rect.width < 48 || rect.height < 48),
+  );
+  expect(targets).toEqual([]);
   await page.getByRole("button", { name: "Calendrier" }).click();
   await expect(page.locator(".calendar")).toBeVisible();
   expect(
-    await page.locator(".calendar").evaluate((element) =>
-      element.scrollWidth <= element.clientWidth,
-    ),
+    await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth),
   ).toBe(true);
+});
+
+test("affiche une erreur explicite si les données locales ne peuvent pas être lues", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      value: {
+        open() {
+          throw new Error("IndexedDB indisponible");
+        },
+      },
+    });
+  });
+
+  await page.goto("/");
+
+  await expect(
+    page.getByText("Impossible de charger vos données locales."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
 });
 
 test("revient à aujourd'hui et permet de désélectionner une gommette", async ({ page }) => {
@@ -92,12 +122,38 @@ test("change de mois et affiche une semaine avec des pastilles", async ({ page }
     .toHaveCount(0);
 });
 
+test("calendrier affiche une légende textuelle et ouvre une date", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Calendrier", exact: true }).click();
+
+  await expect(page.getByText("Jour complet")).toBeVisible();
+  await expect(page.getByText("À compléter")).toBeVisible();
+  await expect(page.getByText("Aucune saisie")).toBeVisible();
+
+  await page.locator(".day").filter({ hasText: "2" }).first().click();
+  await expect(page.locator("section").getByRole("button", { name: "Aujourd'hui", exact: true }))
+    .toBeVisible();
+});
+
 test("la synthèse ne présente que les jours complets et incomplets saisis", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Synthèse" }).click();
 
   await expect(page.locator(".summary article")).toHaveCount(2);
   await expect(page.getByText(/sans saisie/i)).toHaveCount(0);
+});
+
+test("synthèse présente une période explicite et un état vide", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Synthèse", exact: true }).click();
+
+  await expect(page.getByText("Période analysée")).toBeVisible();
+  await expect(page.getByText(/Aucun statut enregistré/)).toBeVisible();
 });
 
 test("sépare la configuration des réglages", async ({ page }) => {
@@ -110,6 +166,19 @@ test("sépare la configuration des réglages", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Réglages" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Mode sombre" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Mes trackers" })).toHaveCount(0);
+});
+
+test("réglages affiche un rappel 24 h et une confirmation d’enregistrement", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Réglages", exact: true }).first().click();
+  await page.locator("section").getByRole("button", { name: "Réglages", exact: true }).click();
+
+  await page.getByLabel("Heure du rappel").fill("20:30");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  await expect(page.getByRole("status")).toContainText("Rappel enregistré à 20 h 30");
 });
 
 test("configure un tracker sélectionné et ses sous-catégories", async ({ page }) => {
@@ -127,4 +196,23 @@ test("configure un tracker sélectionné et ses sous-catégories", async ({ page
     .toBeVisible();
   await expect(page.getByRole("button", { name: "Supprimer Séance" }))
     .toBeVisible();
+});
+
+test("configuration permet d’ajouter un tracker puis une sous-catégorie", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Réglages", exact: true }).first().click();
+
+  await page.getByRole("button", { name: "Nouveau tracker" }).click();
+  await page.getByLabel("Nom du nouveau tracker").fill("Lecture");
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+
+  await expect(page.getByRole("button", { name: "Lecture", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Lecture", exact: true }).click();
+  await page.getByLabel("Nom de la sous-catégorie").fill("Pages");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+
+  await expect(page.getByLabel("Nom de Pages")).toHaveValue("Pages");
 });

@@ -7,6 +7,7 @@ import {
   subcategoryRepository,
   trackerRepository,
 } from "../src/data/repositories";
+import { initialiserExemples } from "../src/features/configuration/seed";
 import type { Subcategory, Tracker } from "../src/domain/types";
 
 const tracker: Tracker = {
@@ -112,5 +113,13 @@ describe("applicationDataRepository", () => {
         data: {},
       }),
     ).rejects.toThrow("Version d'export non prise en charge");
+  });
+});
+
+describe("initialiserExemples", () => {
+  it("peut être appelé plusieurs fois sans dupliquer les exemples", async () => {
+    await Promise.all([initialiserExemples(), initialiserExemples()]);
+
+    await expect(trackerRepository.getAll()).resolves.toHaveLength(3);
   });
 });
