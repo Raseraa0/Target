@@ -8,6 +8,13 @@ import {
 } from "./data/repositories";
 import { initialiserExemples } from "./features/configuration/seed";
 import { calculerEtatJour } from "./domain/day-state";
+import {
+  ajouterJours,
+  construireDatesDeSemaine,
+  construireJoursDuMois,
+  dateVersTexte,
+  texteVersDate,
+} from "./domain/calendar";
 import type {
   DailyEntry,
   Status,
@@ -16,6 +23,7 @@ import type {
 } from "./domain/types";
 
 type Onglet = "aujourd-hui" | "calendrier" | "synthese" | "configuration";
+type VueCalendrier = "mois" | "semaine";
 
 const couleurs = ["#d95f59", "#d89b3c", "#4f8a63", "#597ca8", "#8871a8"];
 
@@ -33,6 +41,12 @@ function nombreJoursMoisCourant() {
     maintenant.getMonth() + 1,
     0,
   ).getDate();
+}
+
+function etatAbregé(etat: "complet" | "incomplet" | "sans-saisie") {
+  if (etat === "complet") return "Complet";
+  if (etat === "incomplet") return "À compléter";
+  return "Aucune saisie";
 }
 
 function nouvelId() {
@@ -58,6 +72,10 @@ export function App() {
     localStorage.getItem("heure-rappel") ?? "20:00",
   );
   const [rappelVisible, setRappelVisible] = useState(false);
+  const [vueCalendrier, setVueCalendrier] = useState<VueCalendrier>("mois");
+  const [dateCalendrier, setDateCalendrier] = useState(
+    texteVersDate(dateLocale()),
+  );
 
   async function chargerDonnees() {
     await initialiserExemples();
@@ -106,6 +124,43 @@ export function App() {
     sousCategoriesActives.map((item) => item.id),
     gommettesDuJour,
   );
+
+  const statutParId = useMemo(
+    () => new Map(statuses.map((statut) => [statut.id, statut])),
+    [statuses],
+  );
+  const sousCategorieParId = useMemo(
+    () => new Map(subcategories.map((item) => [item.id, item])),
+    [subcategories],
+  );
+
+  function resumeJour(cle: string) {
+    const gommettes = new Map(
+      entries
+        .filter((item) => item.date === cle)
+        .map((item) => [item.subcategoryId, item.statusId]),
+    );
+    const points = Array.from(gommettes.entries()).flatMap(
+      ([subcategoryId, statusId]) => {
+        const statut = statutParId.get(statusId);
+        const sousCategorie = sousCategorieParId.get(subcategoryId);
+        if (!statut || !sousCategorie) return [];
+        return [
+          {
+            subcategoryId,
+            statusId,
+            label: `${sousCategorie.name} : ${statut.label}`,
+            color: statut.color,
+          },
+        ];
+      },
+    );
+    const etat = calculerEtatJour(
+      sousCategoriesActives.map((item) => item.id),
+      gommettes,
+    );
+    return { points, etat };
+  }
 
   useEffect(() => {
     const verifierRappel = () => {
@@ -384,45 +439,144 @@ export function App() {
       )}
 
       {onglet === "calendrier" && (
-        <section>
-          <div className="section-heading">
+        <section className="calendar-panel">
+          <div className="calendar-toolbar">
             <div>
               <p className="eyebrow">Vue calendrier</p>
-              <h2>{new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date())}</h2>
+              <h2>
+                {new Intl.DateTimeFormat("fr-FR", {
+                  month: "long",
+                  year: "numeric",
+                }).format(dateCalendrier)}
+              </h2>
+            </div>
+            <div className="segmented" aria-label="Période du calendrier">
+              <button
+                type="button"
+                className={vueCalendrier === "mois" ? "active" : ""}
+                aria-pressed={vueCalendrier === "mois"}
+                onClick={() => setVueCalendrier("mois")}
+              >
+                Mois
+              </button>
+              <button
+                type="button"
+                className={vueCalendrier === "semaine" ? "active" : ""}
+                aria-pressed={vueCalendrier === "semaine"}
+                onClick={() => setVueCalendrier("semaine")}
+              >
+                Semaine
+              </button>
             </div>
           </div>
-          <div className="calendar">
-            {Array.from(
-              { length: nombreJoursMoisCourant() },
-              (_, index) => index + 1,
+
+          <div className="calendar-navigation">
+            <button
+              type="button"
+              aria-label={
+                vueCalendrier === "mois" ? "Mois précédent" : "Semaine précédente"
+              }
+              onClick={() =>
+                setDateCalendrier((courante) =>
+                  vueCalendrier === "mois"
+                    ? new Date(
+                        courante.getFullYear(),
+                        courante.getMonth() - 1,
+                        1,
+                      )
+                    : ajouterJours(courante, -7),
+                )
+              }
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateCalendrier(texteVersDate(dateLocale()))}
+            >
+              Aujourd'hui
+            </button>
+            <button
+              type="button"
+              aria-label={
+                vueCalendrier === "mois" ? "Mois suivant" : "Semaine suivante"
+              }
+              onClick={() =>
+                setDateCalendrier((courante) =>
+                  vueCalendrier === "mois"
+                    ? new Date(
+                        courante.getFullYear(),
+                        courante.getMonth() + 1,
+                        1,
+                      )
+                    : ajouterJours(courante, 7),
+                )
+              }
+            >
+              ›
+            </button>
+          </div>
+
+          <div
+            className={`calendar ${
+              vueCalendrier === "semaine" ? "calendar-week" : ""
+            }`}
+          >
+            {["L", "M", "M", "J", "V", "S", "D"].map((jour, index) => (
+              <div className="weekday" key={`${jour}-${index}`}>
+                {jour}
+              </div>
+            ))}
+            {(vueCalendrier === "mois"
+              ? construireJoursDuMois(
+                  dateCalendrier.getFullYear(),
+                  dateCalendrier.getMonth(),
+                )
+              : construireDatesDeSemaine(dateCalendrier)
             ).map((jour) => {
-              const dateCourante = new Date();
-              dateCourante.setDate(jour);
-              const cle = dateLocale(dateCourante);
-              const gommettes = new Map(
-                entries
-                  .filter((item) => item.date === cle)
-                  .map((item) => [item.subcategoryId, item.statusId]),
-              );
-              const etat = calculerEtatJour(
-                sousCategoriesActives.map((item) => item.id),
-                gommettes,
-              );
+              const cle = dateVersTexte(jour);
+              const estDansLeMois =
+                jour.getMonth() === dateCalendrier.getMonth();
+              const resume = resumeJour(cle);
+              const estAujourdHui = cle === dateLocale();
               return (
                 <button
                   type="button"
-                  key={jour}
-                  className={`day ${etat}`}
+                  key={cle}
+                  className={`day ${resume.etat} ${
+                    !estDansLeMois ? "outside" : ""
+                  } ${estAujourdHui ? "today" : ""}`}
+                  aria-label={`${new Intl.DateTimeFormat("fr-FR", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  }).format(jour)} — ${etatAbregé(resume.etat)}${
+                    resume.points.length
+                      ? ` — ${resume.points.map((point) => point.label).join(", ")}`
+                      : ""
+                  }`}
                   onClick={() => {
                     setDate(cle);
                     setOnglet("aujourd-hui");
                   }}
                 >
-                  <strong>{jour}</strong>
-                  <small>{etat === "complet" ? "Complet" : etat === "incomplet" ? "À compléter" : "—"}</small>
+                  <strong>{jour.getDate()}</strong>
+                  <div className="day-dots" aria-hidden="true">
+                    {resume.points.map((point) => (
+                      <span
+                        key={point.subcategoryId}
+                        style={{ backgroundColor: point.color }}
+                      />
+                    ))}
+                  </div>
                 </button>
               );
             })}
+          </div>
+
+          <div className="calendar-help">
+            <span>Les couleurs indiquent les statuts enregistrés.</span>
+            <span>Ouvre un jour pour voir les libellés.</span>
           </div>
         </section>
       )}

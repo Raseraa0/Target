@@ -16,4 +16,34 @@ test("reste utilisable à une largeur Pixel étroite", async ({ page }) => {
 
   await expect(page.getByRole("navigation")).toBeVisible();
   await expect(page.locator("body")).toHaveCSS("min-width", "320px");
+  await page.getByRole("button", { name: "Calendrier" }).click();
+  await expect(page.locator(".calendar")).toBeVisible();
+  expect(
+    await page.locator(".calendar").evaluate((element) =>
+      element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+});
+
+test("change de mois et affiche une semaine avec des pastilles", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bien", exact: true }).first().click();
+  await page.getByRole("button", { name: "Calendrier" }).click();
+
+  const moisInitial = await page.locator(".calendar-toolbar h2").textContent();
+  await page.getByRole("button", { name: "Mois suivant" }).click();
+  await expect(page.locator(".calendar-toolbar h2")).not.toHaveText(
+    moisInitial ?? "",
+  );
+
+  await page.locator(".calendar-navigation")
+    .getByRole("button", { name: "Aujourd'hui", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Semaine", exact: true }).click();
+  await expect(page.locator(".calendar-week")).toBeVisible();
+  await expect(page.locator(".calendar-week .day")).toHaveCount(7);
+  await expect(page.locator(".calendar-week .day-dots span").first())
+    .toBeVisible();
+  await expect(page.locator(".calendar-week .day").filter({ hasText: "Bien" }))
+    .toHaveCount(0);
 });
