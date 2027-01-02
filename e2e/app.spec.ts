@@ -111,3 +111,20 @@ test("sépare la configuration des réglages", async ({ page }) => {
   await expect(page.getByRole("switch", { name: "Mode sombre" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Mes trackers" })).toHaveCount(0);
 });
+
+test("configure un tracker sélectionné et ses sous-catégories", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Réglages" }).first().click();
+
+  await expect(page.getByRole("button", { name: "Nouveau tracker" }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Course", exact: true }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Course", exact: true }).click();
+
+  await expect(page.getByLabel("Nom du tracker")).toHaveValue("Course");
+  await expect(page.getByText("Sous-catégories", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Supprimer Séance" }))
+    .toBeVisible();
+});

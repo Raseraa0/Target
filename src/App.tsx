@@ -72,6 +72,7 @@ export function App() {
   const [nomStatut, setNomStatut] = useState("");
   const [couleurStatut, setCouleurStatut] = useState(couleurs[0]);
   const [couleurTracker, setCouleurTracker] = useState(couleurs[3]);
+  const [afficherFormTracker, setAfficherFormTracker] = useState(false);
   const [heureRappel, setHeureRappel] = useState(
     localStorage.getItem("heure-rappel") ?? "20:00",
   );
@@ -98,6 +99,10 @@ export function App() {
     setSubcategories(s);
     setStatuses(st);
     setEntries(e);
+    setTrackerSelectionne((courant) => courant || t[0]?.id || "");
+    setSousCategorieSelectionnee((courant) =>
+      courant || s.find((item) => item.trackerId === t[0]?.id)?.id || "",
+    );
   }
 
   useEffect(() => {
@@ -252,13 +257,18 @@ export function App() {
     };
     await trackerRepository.save(tracker);
     setNomTracker("");
+    setTrackerSelectionne(tracker.id);
+    setSousCategorieSelectionnee("");
+    setAfficherFormTracker(false);
     await chargerDonnees();
   }
 
-  async function modifierTracker(tracker: Tracker) {
-    const nom = window.prompt("Nouveau nom du tracker", tracker.name);
-    if (!nom?.trim()) return;
-    await trackerRepository.save({ ...tracker, name: nom.trim() });
+  async function modifierTrackerDetails(
+    tracker: Tracker,
+    modification: Partial<Pick<Tracker, "name" | "color" | "order">>,
+  ) {
+    if ("name" in modification && !modification.name?.trim()) return;
+    await trackerRepository.save({ ...tracker, ...modification });
     await chargerDonnees();
   }
 
@@ -288,13 +298,15 @@ export function App() {
     await chargerDonnees();
   }
 
-  async function modifierSousCategorie(sousCategorie: Subcategory) {
-    const nom = window.prompt(
-      "Nouveau nom de la sous-catégorie",
-      sousCategorie.name,
-    );
-    if (!nom?.trim()) return;
-    await subcategoryRepository.save({ ...sousCategorie, name: nom.trim() });
+  async function modifierSousCategorieDetails(
+    sousCategorie: Subcategory,
+    modification: Partial<Pick<Subcategory, "name" | "order">>,
+  ) {
+    if ("name" in modification && !modification.name?.trim()) return;
+    await subcategoryRepository.save({
+      ...sousCategorie,
+      ...modification,
+    });
     await chargerDonnees();
   }
 
@@ -310,16 +322,18 @@ export function App() {
     await chargerDonnees();
   }
 
-  async function ajouterStatut() {
-    if (!sousCategorieSelectionnee || !nomStatut.trim()) return;
+  async function ajouterStatut(
+    sousCategorieId = sousCategorieSelectionnee,
+  ) {
+    if (!sousCategorieId || !nomStatut.trim()) return;
     const statut: Status = {
       id: nouvelId(),
-      subcategoryId: sousCategorieSelectionnee,
+      subcategoryId: sousCategorieId,
       label: nomStatut.trim(),
       color: couleurStatut,
       order:
         statuses.filter(
-          (item) => item.subcategoryId === sousCategorieSelectionnee,
+          (item) => item.subcategoryId === sousCategorieId,
         ).length,
     };
     await statusRepository.save(statut);
@@ -329,7 +343,7 @@ export function App() {
 
   async function modifierStatut(
     statut: Status,
-    modification: Partial<Pick<Status, "label" | "color">>,
+    modification: Partial<Pick<Status, "label" | "color" | "order">>,
   ) {
     if ("label" in modification && !modification.label?.trim()) return;
     await statusRepository.save({ ...statut, ...modification });
@@ -887,222 +901,287 @@ export function App() {
 
           {vueConfiguration === "suivi" ? (
             <>
-              <div className="settings-group">
-                <h3>Trackers</h3>
-                <div className="form-row">
-                  <input
-                    aria-label="Nom du nouveau tracker"
-                    value={nomTracker}
-                    onChange={(event) => setNomTracker(event.target.value)}
-                    placeholder="Nouveau tracker"
-                  />
-                  <input
-                    aria-label="Couleur du tracker"
-                    type="color"
-                    value={couleurTracker}
-                    onChange={(event) =>
-                      setCouleurTracker(event.target.value)
-                    }
-                  />
-                  <button type="button" onClick={() => void ajouterTracker()}>
-                    Ajouter
-                  </button>
-                </div>
+              <div className="configuration-toolbar">
+                <button
+                  type="button"
+                  className="primary-action"
+                  onClick={() => setAfficherFormTracker((courant) => !courant)}
+                >
+                  {afficherFormTracker ? "Fermer" : "Nouveau tracker"}
+                </button>
+              </div>
 
-                <div className="config-list">
-                  {trackersActifs.map((tracker) => (
-                    <article
-                      key={tracker.id}
+              {afficherFormTracker && (
+                <div className="settings-group new-tracker-form">
+                  <h3>Nouveau tracker</h3>
+                  <div className="form-row">
+                    <input
+                      aria-label="Nom du nouveau tracker"
+                      value={nomTracker}
+                      onChange={(event) => setNomTracker(event.target.value)}
+                      placeholder="Nom"
+                    />
+                    <input
+                      aria-label="Couleur du tracker"
+                      type="color"
+                      value={couleurTracker}
+                      onChange={(event) =>
+                        setCouleurTracker(event.target.value)
+                      }
+                    />
+                    <button type="button" onClick={() => void ajouterTracker()}>
+                      Créer
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="tracker-picker" aria-label="Choisir un tracker">
+                {trackersActifs.map((tracker) => (
+                  <button
+                    type="button"
+                    key={tracker.id}
+                    className={
+                      trackerSelectionne === tracker.id ? "active" : ""
+                    }
+                    style={
+                      {
+                        "--tracker-color": tracker.color,
+                      } as React.CSSProperties
+                    }
+                    onClick={() => {
+                      setTrackerSelectionne(tracker.id);
+                      setSousCategorieSelectionnee(
+                        subcategories.find(
+                          (item) => item.trackerId === tracker.id,
+                        )?.id ?? "",
+                      );
+                    }}
+                  >
+                    <span />
+                    {tracker.name}
+                  </button>
+                ))}
+              </div>
+
+              {trackerSelectionne &&
+                (() => {
+                  const trackerActuel = trackers.find(
+                    (tracker) => tracker.id === trackerSelectionne,
+                  );
+                  if (!trackerActuel) return null;
+                  const sousCategoriesActuelles = subcategories
+                    .filter((item) => item.trackerId === trackerActuel.id)
+                    .sort((a, b) => a.order - b.order);
+                  return (
+                    <div
+                      className="tracker-editor"
                       style={
                         {
-                          "--tracker-color": tracker.color,
+                          "--tracker-color": trackerActuel.color,
                         } as React.CSSProperties
                       }
                     >
-                      <strong>{tracker.name}</strong>
-                      <div>
-                        <input
-                          aria-label={`Couleur de ${tracker.name}`}
-                          type="color"
-                          value={tracker.color}
-                          onChange={(event) =>
-                            void trackerRepository
-                              .save({
-                                ...tracker,
+                      <div className="tracker-editor-header">
+                        <div className="tracker-editor-name">
+                          <input
+                            aria-label="Nom du tracker"
+                            value={trackerActuel.name}
+                            onChange={(event) =>
+                              void modifierTrackerDetails(trackerActuel, {
+                                name: event.target.value,
+                              })
+                            }
+                          />
+                          <input
+                            aria-label="Couleur du tracker"
+                            type="color"
+                            value={trackerActuel.color}
+                            onChange={(event) =>
+                              void modifierTrackerDetails(trackerActuel, {
                                 color: event.target.value,
                               })
-                              .then(chargerDonnees)
-                          }
-                        />
+                            }
+                          />
+                        </div>
                         <button
                           type="button"
-                          onClick={() => void modifierTracker(tracker)}
-                        >
-                          Modifier
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void supprimerTracker(tracker)}
+                          className="danger-action"
+                          onClick={() => void supprimerTracker(trackerActuel)}
                         >
                           Supprimer
                         </button>
                       </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
 
-              <div
-                className="settings-group tracker-settings-group"
-                style={
-                  {
-                    "--tracker-color":
-                      trackers.find((tracker) => tracker.id === trackerSelectionne)
-                        ?.color ?? "var(--accent)",
-                  } as React.CSSProperties
-                }
-              >
-                <h3>Sous-catégories</h3>
-                <label>
-                  Tracker
-                  <select
-                    value={trackerSelectionne}
-                    onChange={(event) =>
-                      setTrackerSelectionne(event.target.value)
-                    }
-                  >
-                    <option value="">Choisir un tracker</option>
-                    {trackersActifs.map((tracker) => (
-                      <option value={tracker.id} key={tracker.id}>
-                        {tracker.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <div className="form-row">
-                  <input
-                    aria-label="Nom de la sous-catégorie"
-                    value={nomSousCategorie}
-                    onChange={(event) =>
-                      setNomSousCategorie(event.target.value)
-                    }
-                    placeholder="Nouvelle sous-catégorie"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void ajouterSousCategorie()}
-                  >
-                    Ajouter
-                  </button>
-                </div>
-
-                <label>
-                  Sous-catégorie
-                  <select
-                    value={sousCategorieSelectionnee}
-                    onChange={(event) =>
-                      setSousCategorieSelectionnee(event.target.value)
-                    }
-                  >
-                    <option value="">Choisir une sous-catégorie</option>
-                    {subcategories
-                      .filter(
-                        (item) => item.trackerId === trackerSelectionne,
-                      )
-                      .map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-
-                <div className="config-list">
-                  {subcategories
-                    .filter((item) => item.trackerId === trackerSelectionne)
-                    .map((item) => (
-                      <article key={item.id}>
-                        <strong>{item.name}</strong>
-                        <div>
+                      <div className="editor-section">
+                        <div className="editor-section-heading">
+                          <h3>Sous-catégories</h3>
+                          <span>
+                            {sousCategoriesActuelles.length} élément
+                            {sousCategoriesActuelles.length > 1 ? "s" : ""}
+                          </span>
+                        </div>
+                        <div className="form-row">
+                          <input
+                            aria-label="Nom de la sous-catégorie"
+                            value={nomSousCategorie}
+                            onChange={(event) =>
+                              setNomSousCategorie(event.target.value)
+                            }
+                            placeholder="Nouvelle sous-catégorie"
+                          />
                           <button
                             type="button"
-                            onClick={() => void modifierSousCategorie(item)}
+                            onClick={() => void ajouterSousCategorie()}
                           >
-                            Modifier
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void supprimerSousCategorie(item)}
-                          >
-                            Supprimer
+                            Ajouter
                           </button>
                         </div>
-                      </article>
-                    ))}
-                </div>
-              </div>
 
-              <div className="settings-group">
-                <h3>Statuts</h3>
-                <div className="form-row">
-                  <input
-                    aria-label="Libellé du statut"
-                    value={nomStatut}
-                    onChange={(event) => setNomStatut(event.target.value)}
-                    placeholder="Nouveau statut"
-                  />
-                  <input
-                    aria-label="Couleur du statut"
-                    type="color"
-                    value={couleurStatut}
-                    onChange={(event) =>
-                      setCouleurStatut(event.target.value)
-                    }
-                  />
-                  <button type="button" onClick={() => void ajouterStatut()}>
-                    Ajouter
-                  </button>
-                </div>
+                        <div className="subcategory-editor">
+                          {sousCategoriesActuelles.map((item) => (
+                            <article
+                              key={item.id}
+                              className={
+                                sousCategorieSelectionnee === item.id
+                                  ? "selected"
+                                  : ""
+                              }
+                              onClick={() =>
+                                setSousCategorieSelectionnee(item.id)
+                              }
+                            >
+                              <div className="subcategory-editor-heading">
+                                <input
+                                  aria-label={`Nom de ${item.name}`}
+                                  value={item.name}
+                                  onClick={(event) => event.stopPropagation()}
+                                  onChange={(event) =>
+                                    void modifierSousCategorieDetails(item, {
+                                      name: event.target.value,
+                                    })
+                                  }
+                                />
+                                <label>
+                                  Ordre
+                                  <input
+                                    aria-label={`Ordre de ${item.name}`}
+                                    type="number"
+                                    min="0"
+                                    value={item.order}
+                                    onClick={(event) => event.stopPropagation()}
+                                    onChange={(event) =>
+                                      void modifierSousCategorieDetails(item, {
+                                        order: Number(event.target.value),
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  aria-label={`Supprimer ${item.name}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void supprimerSousCategorie(item);
+                                  }}
+                                >
+                                  Supprimer
+                                </button>
+                              </div>
 
-                <div className="status-editor">
-                  {statuses
-                    .filter(
-                      (statut) =>
-                        statut.subcategoryId === sousCategorieSelectionnee,
-                    )
-                    .map((statut) => (
-                      <article key={statut.id}>
-                        <input
-                          aria-label={`Libellé du statut ${statut.label}`}
-                          value={statut.label}
-                          onChange={(event) =>
-                            void modifierStatut(statut, {
-                              label: event.target.value,
-                            })
-                          }
-                        />
-                        <input
-                          aria-label={`Couleur du statut ${statut.label}`}
-                          type="color"
-                          value={statut.color}
-                          onChange={(event) =>
-                            void modifierStatut(statut, {
-                              color: event.target.value,
-                            })
-                          }
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Supprimer ${statut.label}`}
-                          onClick={() => void supprimerStatut(statut)}
-                        >
-                          Supprimer
-                        </button>
-                      </article>
-                    ))}
-                </div>
-              </div>
+                              {sousCategorieSelectionnee === item.id && (
+                                <div className="status-editor">
+                                  <div className="status-editor-heading">
+                                    <h4>Statuts</h4>
+                                    <span>Ordre affiché</span>
+                                  </div>
+                                  {statuses
+                                    .filter(
+                                      (statut) =>
+                                        statut.subcategoryId === item.id,
+                                    )
+                                    .sort((a, b) => a.order - b.order)
+                                    .map((statut) => (
+                                      <article key={statut.id}>
+                                        <input
+                                          aria-label={`Libellé du statut ${statut.label}`}
+                                          value={statut.label}
+                                          onChange={(event) =>
+                                            void modifierStatut(statut, {
+                                              label: event.target.value,
+                                            })
+                                          }
+                                        />
+                                        <input
+                                          aria-label={`Couleur du statut ${statut.label}`}
+                                          type="color"
+                                          value={statut.color}
+                                          onChange={(event) =>
+                                            void modifierStatut(statut, {
+                                              color: event.target.value,
+                                            })
+                                          }
+                                        />
+                                        <label>
+                                          Ordre
+                                          <input
+                                            aria-label={`Ordre du statut ${statut.label}`}
+                                            type="number"
+                                            min="0"
+                                            value={statut.order}
+                                            onChange={(event) =>
+                                              void modifierStatut(statut, {
+                                                order: Number(
+                                                  event.target.value,
+                                                ),
+                                              })
+                                            }
+                                          />
+                                        </label>
+                                        <button
+                                          type="button"
+                                          aria-label={`Supprimer ${statut.label}`}
+                                          onClick={() =>
+                                            void supprimerStatut(statut)
+                                          }
+                                        >
+                                          Supprimer
+                                        </button>
+                                      </article>
+                                    ))}
+                                  <div className="form-row">
+                                    <input
+                                      aria-label="Libellé du nouveau statut"
+                                      value={nomStatut}
+                                      onChange={(event) =>
+                                        setNomStatut(event.target.value)
+                                      }
+                                      placeholder="Nouveau statut"
+                                    />
+                                    <input
+                                      aria-label="Couleur du nouveau statut"
+                                      type="color"
+                                      value={couleurStatut}
+                                      onChange={(event) =>
+                                        setCouleurStatut(event.target.value)
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => void ajouterStatut(item.id)}
+                                    >
+                                      Ajouter
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
             </>
           ) : (
             <>
