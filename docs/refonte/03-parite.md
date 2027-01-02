@@ -76,6 +76,9 @@ Aucune fonctionnalité Fxx de l'inventaire n'est marquée manquante.
 - Les segments mois/semaine, les champs et les boutons de réglages utilisent au moins 48 px.
 - La taille de police doublée a été testée : les écrans se reflowent sans débordement du corps.
 - La légende du calendrier contient désormais les trois états en texte.
+- Les trois boutons de navigation du calendrier ont été portés à 48 x 48 px.
+- Les écrans reflowent à 200 % de taille de police sur 320 px sans débordement du corps.
+- Aucun bouton rendu n'est sans nom accessible dans les quatre écrans.
 
 ### À vérifier sur le Pixel
 
